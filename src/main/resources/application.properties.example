@@ -1,0 +1,11 @@
+# Copy to application.properties for local execution and replace all values.
+db.postgres.url=jdbc:postgresql://localhost:5432/tpo_logistica
+db.postgres.user=postgres
+db.postgres.password=change-me
+
+db.mongo.uri=mongodb://root:change-me@localhost:27017/?authSource=admin
+db.mongo.database=tpo_logistica
+
+db.neo4j.uri=bolt://localhost:7687
+db.neo4j.user=neo4j
+db.neo4j.password=change-me

@@ -1,7 +1,6 @@
 target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+.maven/
+*.class
 
 ### STS ###
 .apt_generated
@@ -35,3 +34,19 @@ target/
 __pycache__/
 *.pyc
 .venv/
+
+### Local configuration and secrets ###
+.env
+.env.*
+!.env.example
+application.properties
+application-local.properties
+*.local.properties
+*.secret
+*.key
+*.pem
+
+### Local database and tooling data ###
+data/
+backups/
+.idea/

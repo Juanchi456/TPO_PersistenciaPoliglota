@@ -47,12 +47,12 @@ public class AppConfig {
     }
 
     public static String getPostgresPassword() {
-        return get("db.postgres.password", "secretpassword");
+        return get("db.postgres.password", "");
     }
 
     // MongoDB
     public static String getMongoUri() {
-        return get("db.mongo.uri", "mongodb://root:secretpassword@localhost:27017/?authSource=admin");
+        return get("db.mongo.uri", "");
     }
 
     public static String getMongoDatabase() {
@@ -69,6 +69,6 @@ public class AppConfig {
     }
 
     public static String getNeo4jPassword() {
-        return get("db.neo4j.password", "secretpassword");
+        return get("db.neo4j.password", "");
     }
 }

@@ -11,9 +11,9 @@ Siguiendo el diseño del documento técnico del TPO, los tres motores se ejecuta
 
 | Motor | Tipo | Contenedor | Puerto(s) | Credenciales por defecto | Caso de uso principal |
 |---|---|---|---|---|---|
-| **PostgreSQL** | Relacional | `postgres_relacional` | `5432` | `postgres` / `secretpassword` (DB: `tpo_logistica`) | Clientes, Usuarios, Facturación, Pagos, Cuentas Corrientes (ACID) |
-| **MongoDB** | Documental | `mongodb_nosql` | `27017` | `root` / `secretpassword` | Lecturas IoT de sensores, Eventos logísticos, Incidentes, Alertas, Chats |
-| **Neo4j** | Grafos | `neo4j_nosql` | `7474` (HTTP), `7687` (Bolt) | `neo4j` / `secretpassword` | Trazabilidad y ruteo (Cliente, Envío, Contenedor, Vehículo, Ubicación) |
+| **PostgreSQL** | Relacional | `postgres_relacional` | `5432` | Configuradas mediante `.env` (DB: `tpo_logistica`) | Clientes, Usuarios, Facturación, Pagos, Cuentas Corrientes (ACID) |
+| **MongoDB** | Documental | `mongodb_nosql` | `27017` | Configuradas mediante `.env` | Lecturas IoT de sensores, Eventos logísticos, Incidentes, Alertas, Chats |
+| **Neo4j** | Grafos | `neo4j_nosql` | `7474` (HTTP), `7687` (Bolt) | Configuradas mediante `.env` | Trazabilidad y ruteo (Cliente, Envío, Contenedor, Vehículo, Ubicación) |
 
 > Todos los motores ya se encuentran levantados y verificados con conectividad activa.
 
@@ -66,6 +66,18 @@ A diferencia de los motores de bases de datos, **las dependencias y paquetes par
 ---
 
 ## 🚀 4. Formas de Ejecutar la Base
+
+Antes de iniciar Docker, copiar `.env.example` como `.env` y reemplazar los
+valores de ejemplo por credenciales locales:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Para ejecutar la aplicación localmente, copiar también
+`src/main/resources/application.properties.example` como
+`src/main/resources/application.properties` y completar sus valores. Ambos
+archivos con credenciales reales están excluidos por `.gitignore`.
 
 ### Opción 1: Con el script `run.ps1` o `run.bat`
 En PowerShell:
