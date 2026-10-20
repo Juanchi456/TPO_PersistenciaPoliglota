@@ -213,7 +213,9 @@ ejemplo:
 
 ●  Restricciones:
 
-○  Restricciones de unicidad (Node Keys) para asegurar que no se dupliquen nodos
+○  Restricciones de unicidad sobre los identificadores de los nodos para asegurar
+que no se dupliquen nodos. Para Ubicación se utiliza un índice compuesto sobre
+nombre y país, compatible con Neo4j Community.
 
 (ej. ID Vehículo o Código internacional del contenedor).
 

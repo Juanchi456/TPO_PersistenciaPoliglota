@@ -14,6 +14,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-tpo_logistica}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-postgres.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
 
   # 2. Motor Documental: MongoDB
   mongodb:
@@ -27,6 +28,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?MONGO_INITDB_ROOT_PASSWORD is required}
     volumes:
       - mongo_data:/data/db
+      - ./scripts/init-mongodb.js:/docker-entrypoint-initdb.d/01-init.js:ro
 
   # 3. Motor de Grafos: Neo4j
   neo4j:
@@ -40,6 +42,24 @@ services:
       - NEO4J_AUTH=${NEO4J_USER:?NEO4J_USER is required}/${NEO4J_PASSWORD:?NEO4J_PASSWORD is required}
     volumes:
       - neo4j_data:/data
+
+  neo4j-init:
+    image: neo4j:latest
+    profiles: ["init"]
+    depends_on:
+      - neo4j
+    environment:
+      NEO4J_USER: ${NEO4J_USER:?NEO4J_USER is required}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?NEO4J_PASSWORD is required}
+    volumes:
+      - ./scripts/init-neo4j.cypher:/scripts/init-neo4j.cypher:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >-
+        until cypher-shell -a neo4j://neo4j:7687 -u "$${NEO4J_USER}" -p "$${NEO4J_PASSWORD}" "RETURN 1" >/dev/null 2>&1;
+        do sleep 2;
+        done;
+        cypher-shell -a neo4j://neo4j:7687 -u "$${NEO4J_USER}" -p "$${NEO4J_PASSWORD}" -f /scripts/init-neo4j.cypher
 
   # Aplicación empaquetada (opcional para ejecución aislada dentro de contenedor)
   app:

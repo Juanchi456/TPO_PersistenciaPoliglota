@@ -153,6 +153,7 @@ CREATE CONSTRAINT contenedor_unique_codigo IF NOT EXISTS FOR (c:Contenedor) REQU
 CREATE CONSTRAINT tramo_unique_id IF NOT EXISTS FOR (t:Tramo) REQUIRE t.id_tramo IS UNIQUE;
 CREATE INDEX envio_id_idx IF NOT EXISTS FOR (e:Envio) ON (e.id_envio);
 CREATE INDEX contenedor_id_idx IF NOT EXISTS FOR (c:Contenedor) ON (c.id_contenedor);
+CREATE INDEX ubicacion_nombre_pais_idx IF NOT EXISTS FOR (u:Ubicacion) ON (u.nombre, u.pais);
 
 // Creación de Nodos (Ejemplo Dataset)
 CREATE (cliente1:Cliente { id_cliente: 1, razon_social: "Logística Global SA", cuit: "30-12345678-9" })

@@ -74,6 +74,18 @@ valores de ejemplo por credenciales locales:
 Copy-Item .env.example .env
 ```
 
+Los scripts de esquema se encuentran en `scripts/`. PostgreSQL y MongoDB los
+ejecutan automáticamente la primera vez que se crean sus volúmenes. Neo4j se
+inicializa mediante el perfil `init`:
+
+```powershell
+docker compose --profile init up neo4j-init
+```
+
+Si los volúmenes ya existían, los scripts automáticos de PostgreSQL y MongoDB
+no se vuelven a ejecutar; en ese caso deben aplicarse con sus clientes o
+recrear únicamente los volúmenes de desarrollo.
+
 Para ejecutar la aplicación localmente, copiar también
 `src/main/resources/application.properties.example` como
 `src/main/resources/application.properties` y completar sus valores. Ambos
