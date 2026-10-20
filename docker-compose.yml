@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  # 1. Motor Relacional: PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres_relacional
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secretpassword
+      POSTGRES_DB: tpo_logistica
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # 2. Motor Documental: MongoDB
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb_nosql
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: secretpassword
+    volumes:
+      - mongo_data:/data/db
+
+  # 3. Motor de Grafos: Neo4j
+  neo4j:
+    image: neo4j:latest
+    container_name: neo4j_nosql
+    restart: always
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      - NEO4J_AUTH=neo4j/secretpassword
+    volumes:
+      - neo4j_data:/data
+
+  # Aplicación empaquetada (opcional para ejecución aislada dentro de contenedor)
+  app:
+    build: .
+    container_name: app_tpo_poliglota
+    profiles: ["app"]
+    environment:
+      POSTGRES_URL: "jdbc:postgresql://postgres:5432/tpo_logistica"
+      POSTGRES_USER: "postgres"
+      POSTGRES_PASSWORD: "secretpassword"
+      MONGO_URI: "mongodb://root:secretpassword@mongodb:27017/?authSource=admin"
+      NEO4J_URI: "bolt://neo4j:7687"
+      NEO4J_USER: "neo4j"
+      NEO4J_PASSWORD: "secretpassword"
+    depends_on:
+      - postgres
+      - mongodb
+      - neo4j
+
+volumes:
+  postgres_data:
+  mongo_data:
+  neo4j_data:
