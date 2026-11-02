@@ -12,6 +12,8 @@ public class EventoLogistico {
     private LocalDateTime fechaYHora;
     private String tipoEvento; // 'Partida', 'Llegada', 'InspeccionAduanera', 'Transbordo', 'Entrega'
     private String ubicacion;
+    private String pais;
+    private PosicionGps posicion;
     private String descripcion;
     private Integer retrasoMinutos;
     private String tipoRegistro; // 'Operativo', 'Alerta', 'Incidente'
@@ -69,6 +71,22 @@ public class EventoLogistico {
 
     public void setUbicacion(String ubicacion) {
         this.ubicacion = ubicacion;
+    }
+
+    public String getPais() {
+        return pais;
+    }
+
+    public void setPais(String pais) {
+        this.pais = pais;
+    }
+
+    public PosicionGps getPosicion() {
+        return posicion;
+    }
+
+    public void setPosicion(PosicionGps posicion) {
+        this.posicion = posicion;
     }
 
     public String getDescripcion() {

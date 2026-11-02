@@ -10,9 +10,15 @@ public class Alerta {
     private String idAlerta;
     private String idSensor;
     private String idEvento;
+    private String idEnvio;
+    private String idContenedor;
+    private String idIncidente;
     private String tipo; // 'TemperaturaExcedida', 'BateriaCritica', 'ImpactoFuerte', 'DesvioRuta'
     private LocalDateTime fecha;
     private String estado; // 'Activa', 'Reconocida', 'Resuelta', 'Expirada'
+    private Double valorObservado;
+    private Double umbral;
+    private Integer versionRegla;
 
     public Alerta() {
     }
@@ -50,6 +56,30 @@ public class Alerta {
         this.idEvento = idEvento;
     }
 
+    public String getIdEnvio() {
+        return idEnvio;
+    }
+
+    public void setIdEnvio(String idEnvio) {
+        this.idEnvio = idEnvio;
+    }
+
+    public String getIdContenedor() {
+        return idContenedor;
+    }
+
+    public void setIdContenedor(String idContenedor) {
+        this.idContenedor = idContenedor;
+    }
+
+    public String getIdIncidente() {
+        return idIncidente;
+    }
+
+    public void setIdIncidente(String idIncidente) {
+        this.idIncidente = idIncidente;
+    }
+
     public String getTipo() {
         return tipo;
     }
@@ -72,6 +102,30 @@ public class Alerta {
 
     public void setEstado(String estado) {
         this.estado = estado;
+    }
+
+    public Double getValorObservado() {
+        return valorObservado;
+    }
+
+    public void setValorObservado(Double valorObservado) {
+        this.valorObservado = valorObservado;
+    }
+
+    public Double getUmbral() {
+        return umbral;
+    }
+
+    public void setUmbral(Double umbral) {
+        this.umbral = umbral;
+    }
+
+    public Integer getVersionRegla() {
+        return versionRegla;
+    }
+
+    public void setVersionRegla(Integer versionRegla) {
+        this.versionRegla = versionRegla;
     }
 
     @Override

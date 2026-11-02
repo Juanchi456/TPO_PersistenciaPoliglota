@@ -47,6 +47,9 @@ ensureCollection("LecturasIoT", {
   validationAction: "error"
 });
 database.LecturasIoT.createIndex({ "sensor.id_sensor": 1, "fecha_y_hora": -1 });
+database.LecturasIoT.createIndex({ id_sensor: 1, fecha_hora: -1 });
+database.LecturasIoT.createIndex({ id_contenedor: 1, fecha_hora: -1 });
+database.LecturasIoT.createIndex({ id_envio: 1, fecha_hora: -1 });
 database.LecturasIoT.createIndex({ posicion_gps: "2dsphere" });
 
 ensureCollection("Chats");
@@ -63,3 +66,14 @@ database.EventosLogisticos.createIndex({ id_envio: 1 });
 ensureCollection("Reportes");
 ensureCollection("PrediccionesRiesgo");
 database.PrediccionesRiesgo.createIndex({ id_envio: 1 });
+ensureCollection("Incidentes");
+ensureCollection("Alertas");
+ensureCollection("Mensajes");
+database.Incidentes.createIndex({ id_envio: 1, estado: 1 });
+database.Incidentes.createIndex({ pais: 1, estado: 1 });
+database.Incidentes.createIndex({ fecha_inicio: -1 });
+database.Alertas.createIndex({ id_envio: 1, estado: 1 });
+database.Alertas.createIndex({ id_sensor: 1, estado: 1 });
+database.Alertas.createIndex({ fecha: -1 });
+database.Mensajes.createIndex({ id_remitente: 1, id_destinatario: 1, fecha: 1 });
+database.Mensajes.createIndex({ id_envio: 1, fecha: -1 });

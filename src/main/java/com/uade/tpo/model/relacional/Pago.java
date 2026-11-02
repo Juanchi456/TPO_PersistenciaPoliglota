@@ -10,6 +10,8 @@ import java.time.LocalDate;
 public class Pago {
     private Integer idPago;
     private Integer idFactura;
+    private Integer idTercero;
+    private String tipoPago; // COBRO o PAGO
     private LocalDate fechaEmisionFactura;
     private LocalDate fechaPago;
     private BigDecimal monto;
@@ -41,6 +43,22 @@ public class Pago {
 
     public void setIdFactura(Integer idFactura) {
         this.idFactura = idFactura;
+    }
+
+    public Integer getIdTercero() {
+        return idTercero;
+    }
+
+    public void setIdTercero(Integer idTercero) {
+        this.idTercero = idTercero;
+    }
+
+    public String getTipoPago() {
+        return tipoPago;
+    }
+
+    public void setTipoPago(String tipoPago) {
+        this.tipoPago = tipoPago;
     }
 
     public LocalDate getFechaEmisionFactura() {

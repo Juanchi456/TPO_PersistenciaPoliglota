@@ -10,6 +10,8 @@ public class Mensaje {
     private String idMensaje;
     private Integer idRemitente;
     private Integer idDestinatario;
+    private String tipoDestinatario; // CLIENTE, PROVEEDOR u OPERADOR_LOGISTICO
+    private String idEnvio;
     private String idGrupo;
     private String tipo; // 'Privado', 'Grupal'
     private LocalDateTime fecha;
@@ -53,6 +55,22 @@ public class Mensaje {
 
     public void setIdDestinatario(Integer idDestinatario) {
         this.idDestinatario = idDestinatario;
+    }
+
+    public String getTipoDestinatario() {
+        return tipoDestinatario;
+    }
+
+    public void setTipoDestinatario(String tipoDestinatario) {
+        this.tipoDestinatario = tipoDestinatario;
+    }
+
+    public String getIdEnvio() {
+        return idEnvio;
+    }
+
+    public void setIdEnvio(String idEnvio) {
+        this.idEnvio = idEnvio;
     }
 
     public String getIdGrupo() {

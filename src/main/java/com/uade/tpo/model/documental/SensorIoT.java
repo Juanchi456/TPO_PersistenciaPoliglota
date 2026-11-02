@@ -8,10 +8,14 @@ import java.time.LocalDateTime;
  */
 public class SensorIoT {
     private String idSensor;
+    private String numeroSerie;
     private String tipo; // 'Temperatura', 'Humedad', 'GPS', 'Vibracion', 'Multisensor'
     private String fabricante;
+    private String modelo;
     private LocalDateTime fechaInstalacion;
+    private LocalDateTime fechaUltimaLectura;
     private String estado; // 'Activo', 'Inactivo', 'Calibracion', 'BateriaBaja'
+    private Double bateriaActual;
     private String idContenedorAsociado;
 
     public SensorIoT() {
@@ -24,6 +28,38 @@ public class SensorIoT {
         this.fechaInstalacion = fechaInstalacion;
         this.estado = estado;
         this.idContenedorAsociado = idContenedorAsociado;
+    }
+
+    public String getNumeroSerie() {
+        return numeroSerie;
+    }
+
+    public void setNumeroSerie(String numeroSerie) {
+        this.numeroSerie = numeroSerie;
+    }
+
+    public String getModelo() {
+        return modelo;
+    }
+
+    public void setModelo(String modelo) {
+        this.modelo = modelo;
+    }
+
+    public LocalDateTime getFechaUltimaLectura() {
+        return fechaUltimaLectura;
+    }
+
+    public void setFechaUltimaLectura(LocalDateTime fechaUltimaLectura) {
+        this.fechaUltimaLectura = fechaUltimaLectura;
+    }
+
+    public Double getBateriaActual() {
+        return bateriaActual;
+    }
+
+    public void setBateriaActual(Double bateriaActual) {
+        this.bateriaActual = bateriaActual;
     }
 
     public String getIdSensor() {

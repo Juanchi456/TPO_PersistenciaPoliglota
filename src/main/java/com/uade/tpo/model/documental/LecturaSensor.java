@@ -8,7 +8,9 @@ import java.time.LocalDateTime;
  */
 public class LecturaSensor {
     private String idLectura;
-    private SensorIoT sensor;
+    private String idSensor;
+    private String idEnvio;
+    private SensorIoT sensor; // Compatibilidad con el modelo anterior; no es necesario persistirlo embebido.
     private LocalDateTime fechaYHora;
     private Double temperatura;
     private Double humedad;
@@ -16,6 +18,7 @@ public class LecturaSensor {
     private PosicionGps posicionGps;
     private Double nivelBateria;
     private String idContenedor;
+    private String calidad;
 
     public LecturaSensor() {
     }
@@ -31,6 +34,7 @@ public class LecturaSensor {
         this.posicionGps = posicionGps;
         this.nivelBateria = nivelBateria;
         this.idContenedor = idContenedor;
+        this.idSensor = sensor != null ? sensor.getIdSensor() : null;
     }
 
     public String getIdLectura() {
@@ -43,6 +47,22 @@ public class LecturaSensor {
 
     public SensorIoT getSensor() {
         return sensor;
+    }
+
+    public String getIdSensor() {
+        return idSensor;
+    }
+
+    public void setIdSensor(String idSensor) {
+        this.idSensor = idSensor;
+    }
+
+    public String getIdEnvio() {
+        return idEnvio;
+    }
+
+    public void setIdEnvio(String idEnvio) {
+        this.idEnvio = idEnvio;
     }
 
     public void setSensor(SensorIoT sensor) {
@@ -103,6 +123,14 @@ public class LecturaSensor {
 
     public void setIdContenedor(String idContenedor) {
         this.idContenedor = idContenedor;
+    }
+
+    public String getCalidad() {
+        return calidad;
+    }
+
+    public void setCalidad(String calidad) {
+        this.calidad = calidad;
     }
 
     @Override

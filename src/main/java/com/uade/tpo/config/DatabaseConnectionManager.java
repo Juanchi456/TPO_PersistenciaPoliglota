@@ -70,7 +70,7 @@ public class DatabaseConnectionManager implements AutoCloseable {
         return postgresDataSource;
     }
 
-    public Connection getPostgresConnection() throws Exception {
+    public Connection getPostgresConnection() throws java.sql.SQLException {
         return getPostgresDataSource().getConnection();
     }
 

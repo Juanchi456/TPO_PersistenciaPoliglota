@@ -1,6 +1,8 @@
 package com.uade.tpo.model.grafo;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 /**
  * Nodo Envio (Motor de Grafos - Neo4j).
@@ -13,6 +15,14 @@ public class NodoEnvio {
     private String destino;
     private String estado; // 'Pendiente', 'En tránsito', 'Entregado', 'Demorado'
     private String prioridad; // 'Normal', 'Alta', 'Urgente'
+    private String origenPais;
+    private String destinoPais;
+    private LocalDateTime fechaDespachoPlanificada;
+    private LocalDateTime fechaDespachoReal;
+    private LocalDateTime fechaEntregaPlanificada;
+    private LocalDateTime fechaEntregaReal;
+    private BigDecimal peso;
+    private BigDecimal volumen;
 
     public NodoEnvio() {
     }
@@ -73,6 +83,23 @@ public class NodoEnvio {
     public void setPrioridad(String prioridad) {
         this.prioridad = prioridad;
     }
+
+    public String getOrigenPais() { return origenPais; }
+    public void setOrigenPais(String origenPais) { this.origenPais = origenPais; }
+    public String getDestinoPais() { return destinoPais; }
+    public void setDestinoPais(String destinoPais) { this.destinoPais = destinoPais; }
+    public LocalDateTime getFechaDespachoPlanificada() { return fechaDespachoPlanificada; }
+    public void setFechaDespachoPlanificada(LocalDateTime value) { this.fechaDespachoPlanificada = value; }
+    public LocalDateTime getFechaDespachoReal() { return fechaDespachoReal; }
+    public void setFechaDespachoReal(LocalDateTime value) { this.fechaDespachoReal = value; }
+    public LocalDateTime getFechaEntregaPlanificada() { return fechaEntregaPlanificada; }
+    public void setFechaEntregaPlanificada(LocalDateTime value) { this.fechaEntregaPlanificada = value; }
+    public LocalDateTime getFechaEntregaReal() { return fechaEntregaReal; }
+    public void setFechaEntregaReal(LocalDateTime value) { this.fechaEntregaReal = value; }
+    public BigDecimal getPeso() { return peso; }
+    public void setPeso(BigDecimal peso) { this.peso = peso; }
+    public BigDecimal getVolumen() { return volumen; }
+    public void setVolumen(BigDecimal volumen) { this.volumen = volumen; }
 
     @Override
     public String toString() {

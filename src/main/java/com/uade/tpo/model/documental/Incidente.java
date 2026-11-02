@@ -9,11 +9,16 @@ import java.time.LocalDateTime;
 public class Incidente {
     private String idIncidente;
     private String idEnvio;
+    private String idContenedor;
+    private String idSensor;
     private String tipo; // 'Mecanico', 'Climatico', 'Seguridad', 'CadenaDeFrio', 'Aduana'
     private String severidad; // 'Baja', 'Media', 'Alta', 'Critica'
     private String estado; // 'Abierto', 'En Tratamiento', 'Resuelto', 'Cerrado'
     private String descripcion;
     private LocalDateTime fecha;
+    private LocalDateTime fechaResolucion;
+    private String pais;
+    private PosicionGps ubicacion;
 
     public Incidente() {
     }
@@ -42,6 +47,22 @@ public class Incidente {
 
     public void setIdEnvio(String idEnvio) {
         this.idEnvio = idEnvio;
+    }
+
+    public String getIdContenedor() {
+        return idContenedor;
+    }
+
+    public void setIdContenedor(String idContenedor) {
+        this.idContenedor = idContenedor;
+    }
+
+    public String getIdSensor() {
+        return idSensor;
+    }
+
+    public void setIdSensor(String idSensor) {
+        this.idSensor = idSensor;
     }
 
     public String getTipo() {
@@ -82,6 +103,30 @@ public class Incidente {
 
     public void setFecha(LocalDateTime fecha) {
         this.fecha = fecha;
+    }
+
+    public LocalDateTime getFechaResolucion() {
+        return fechaResolucion;
+    }
+
+    public void setFechaResolucion(LocalDateTime fechaResolucion) {
+        this.fechaResolucion = fechaResolucion;
+    }
+
+    public String getPais() {
+        return pais;
+    }
+
+    public void setPais(String pais) {
+        this.pais = pais;
+    }
+
+    public PosicionGps getUbicacion() {
+        return ubicacion;
+    }
+
+    public void setUbicacion(PosicionGps ubicacion) {
+        this.ubicacion = ubicacion;
     }
 
     @Override

@@ -15,6 +15,8 @@ public class Reporte {
     private String formato; // 'JSON', 'TEXT', 'CSV'
     private String estado; // 'Generado', 'Pendiente', 'Archivado'
     private String contenido; // Formato JSON o texto del reporte generado
+    private String idSolicitud;
+    private String parametros;
 
     public Reporte() {
     }
@@ -93,6 +95,22 @@ public class Reporte {
 
     public void setContenido(String contenido) {
         this.contenido = contenido;
+    }
+
+    public String getIdSolicitud() {
+        return idSolicitud;
+    }
+
+    public void setIdSolicitud(String idSolicitud) {
+        this.idSolicitud = idSolicitud;
+    }
+
+    public String getParametros() {
+        return parametros;
+    }
+
+    public void setParametros(String parametros) {
+        this.parametros = parametros;
     }
 
     @Override

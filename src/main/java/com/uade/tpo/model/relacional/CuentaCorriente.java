@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
 public class CuentaCorriente {
     private Integer idCuenta;
     private Integer idCliente;
+    private Integer idTercero;
+    private String tipoCuenta;
+    private String moneda;
     private BigDecimal saldo;
     private LocalDateTime fechaActualizacion;
 
@@ -19,6 +22,18 @@ public class CuentaCorriente {
     public CuentaCorriente(Integer idCuenta, Integer idCliente, BigDecimal saldo, LocalDateTime fechaActualizacion) {
         this.idCuenta = idCuenta;
         this.idCliente = idCliente;
+        this.idTercero = idCliente;
+        this.saldo = saldo;
+        this.fechaActualizacion = fechaActualizacion;
+    }
+
+    public CuentaCorriente(Integer idCuenta, Integer idTercero, String tipoCuenta, String moneda,
+                           BigDecimal saldo, LocalDateTime fechaActualizacion) {
+        this.idCuenta = idCuenta;
+        this.idTercero = idTercero;
+        this.idCliente = "CLIENTE".equalsIgnoreCase(tipoCuenta) ? idTercero : null;
+        this.tipoCuenta = tipoCuenta;
+        this.moneda = moneda;
         this.saldo = saldo;
         this.fechaActualizacion = fechaActualizacion;
     }
@@ -37,6 +52,31 @@ public class CuentaCorriente {
 
     public void setIdCliente(Integer idCliente) {
         this.idCliente = idCliente;
+        this.idTercero = idCliente;
+    }
+
+    public Integer getIdTercero() {
+        return idTercero;
+    }
+
+    public void setIdTercero(Integer idTercero) {
+        this.idTercero = idTercero;
+    }
+
+    public String getTipoCuenta() {
+        return tipoCuenta;
+    }
+
+    public void setTipoCuenta(String tipoCuenta) {
+        this.tipoCuenta = tipoCuenta;
+    }
+
+    public String getMoneda() {
+        return moneda;
+    }
+
+    public void setMoneda(String moneda) {
+        this.moneda = moneda;
     }
 
     public BigDecimal getSaldo() {
@@ -60,6 +100,9 @@ public class CuentaCorriente {
         return "CuentaCorriente{" +
                 "idCuenta=" + idCuenta +
                 ", idCliente=" + idCliente +
+                ", idTercero=" + idTercero +
+                ", tipoCuenta='" + tipoCuenta + '\'' +
+                ", moneda='" + moneda + '\'' +
                 ", saldo=" + saldo +
                 ", fechaActualizacion=" + fechaActualizacion +
                 '}';

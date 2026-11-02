@@ -67,6 +67,31 @@ A diferencia de los motores de bases de datos, **las dependencias y paquetes par
 
 ## 🚀 4. Formas de Ejecutar la Base
 
+## 🧩 5. ABM de maestros y fuentes de verdad
+
+Los ABM de clientes, usuarios, proveedores y operadores logísticos utilizan
+repositorios JDBC sobre PostgreSQL como fuente de verdad. Los clientes,
+proveedores y operadores se proyectan secuencialmente en Neo4j para consultas
+de relaciones; usuarios permanecen exclusivamente en PostgreSQL por tratarse
+de datos administrativos y credenciales. MongoDB queda reservado para
+telemetría, eventos, incidentes, alertas, reportes y mensajería.
+
+El caso de uso se obtiene con `AbmMaestrosService.fromDatabase()`. Las bajas
+son lógicas (`estado = INACTIVO`) para preservar referencias históricas.
+Cada operación que modifica PostgreSQL debe completarse antes de actualizar la
+proyección Neo4j, sin implementar una arquitectura de eventos.
+
+El ABM de contenedores se ejecuta desde `ABM > Contenedores` y administra el
+contenedor junto con sus sensores y asociaciones. PostgreSQL persiste ese
+agregado y Neo4j proyecta las relaciones `Contenedor-Sensor`.
+
+El ABM de envíos se ejecuta desde `ABM > Envios`. El alta de un envío solamente
+selecciona uno o más contenedores existentes, carga los tramos y asigna
+opcionalmente proveedores y operadores logísticos. No crea ni modifica
+contenedores o sensores. PostgreSQL persiste las asignaciones y Neo4j proyecta
+las relaciones `Cliente-Envio`, `Envio-Contenedor` y `Envio-Tramo`. La baja es
+lógica y marca el envío como `CANCELADO`.
+
 Antes de iniciar Docker, copiar `.env.example` como `.env` y reemplazar los
 valores de ejemplo por credenciales locales:
 
@@ -85,6 +110,39 @@ docker compose --profile init up neo4j-init
 Si los volúmenes ya existían, los scripts automáticos de PostgreSQL y MongoDB
 no se vuelven a ejecutar; en ese caso deben aplicarse con sus clientes o
 recrear únicamente los volúmenes de desarrollo.
+
+Para actualizar una instalación existente sin perder datos, ejecutar:
+
+```powershell
+.\scripts\migrate-postgres.ps1
+```
+
+El script es idempotente para las tablas e índices del modelo actual y aplica
+también las columnas adicionales mediante `ALTER TABLE ... IF NOT EXISTS`.
+
+### Pruebas automatizadas
+
+Los casos unitarios del ABM se encuentran en `src/test/java`. No requieren
+Docker ni conexión a bases de datos: utilizan repositories en memoria y una
+proyección Neo4j espía para verificar altas, listados, modificaciones, bajas
+lógicas y sincronización. Se ejecutan con:
+
+```powershell
+.\mvnw.cmd test
+```
+
+Las pruebas de integración contra los contenedores reales se ejecutan
+explícitamente para no hacer depender la suite unitaria de Docker:
+
+```powershell
+.\mvnw.cmd -DrunIntegrationTests=true test
+```
+
+Estas pruebas verifican la escritura y baja lógica en PostgreSQL, la
+proyección de clientes, proveedores, operadores y envíos en Neo4j, y que los
+usuarios no se proyecten en Neo4j. Usan datos temporales identificables y los
+eliminan al finalizar. La prueba de envíos también verifica las relaciones
+entre envío, contenedor y sensor.
 
 Para ejecutar la aplicación localmente, copiar también
 `src/main/resources/application.properties.example` como
