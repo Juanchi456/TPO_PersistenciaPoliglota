@@ -5,6 +5,7 @@ import com.uade.tpo.model.relacional.Tercero;
 import com.uade.tpo.model.relacional.Usuario;
 import com.uade.tpo.model.relacional.Estado;
 import com.uade.tpo.model.relacional.TipoPersona;
+import com.uade.tpo.model.relacional.RolUsuario;
 import com.uade.tpo.repository.*;
 
 import java.util.List;
@@ -114,11 +115,13 @@ public class AbmMaestrosService {
 
     public Usuario altaUsuario(Usuario usuario) {
         Estado.fromValue(usuario.getEstado());
+        RolUsuario.fromId(usuario.getIdRol());
         return usuarios.create(usuario);
     }
 
     public Usuario modificarUsuario(Usuario usuario) {
         Estado.fromValue(usuario.getEstado());
+        RolUsuario.fromId(usuario.getIdRol());
         return usuarios.update(usuario);
     }
 

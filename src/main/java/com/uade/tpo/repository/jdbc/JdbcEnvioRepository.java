@@ -13,9 +13,10 @@ import java.util.Optional;
 
 public class JdbcEnvioRepository implements EnvioRepository {
     private final DatabaseConnectionManager connections;
+    private final JdbcFinanzasRepository finanzas;
 
     public JdbcEnvioRepository() {
-        this(DatabaseConnectionManager.getInstance());
+        this(DatabaseConnectionManager.getInstance(), new JdbcFinanzasRepository());
     }
 
     private static void bindEnvioUpdate(PreparedStatement s, Envio e) throws SQLException {
@@ -39,7 +40,12 @@ public class JdbcEnvioRepository implements EnvioRepository {
     }
 
     public JdbcEnvioRepository(DatabaseConnectionManager connections) {
+        this(connections, new JdbcFinanzasRepository(connections));
+    }
+
+    public JdbcEnvioRepository(DatabaseConnectionManager connections, JdbcFinanzasRepository finanzas) {
         this.connections = connections;
+        this.finanzas = finanzas;
     }
 
     @Override
@@ -84,6 +90,9 @@ public class JdbcEnvioRepository implements EnvioRepository {
                 }
                 }
                 upsertChildren(connection, aggregate);
+                if (!update) {
+                    finanzas.registrarGeneracion(connection, aggregate);
+                }
                 connection.commit();
                 return aggregate;
             } catch (SQLException ex) {

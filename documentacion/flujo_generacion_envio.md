@@ -167,6 +167,31 @@ mantenerse diferenciadas.
 
 ## 9. Validación integral
 
+## 10. Efectos financieros de la confirmación
+
+La confirmación del envío y sus efectos financieros se ejecutan dentro de la
+misma transacción de PostgreSQL. Si falla la factura, una cuenta corriente o
+un movimiento, tampoco se confirma el envío.
+
+Al confirmar:
+
+* Se crea una factura emitida al cliente, una sola vez por envío y período.
+* Se crea el detalle de la factura asociado al envío.
+* Se registra un débito en la cuenta corriente del cliente por el costo total.
+* Cada tramo con costo genera una obligación débito en la cuenta corriente del
+  proveedor y del operador logístico asignados.
+* Neo4j se actualiza después del `commit` de PostgreSQL.
+
+Los pagos a proveedores y operadores se registran como créditos contra sus
+cuentas corrientes. El sistema rechaza pagos superiores al saldo pendiente.
+
+La gestión financiera permite consultar las cuentas corrientes y su historial
+de movimientos. Además, el cierre de la cuenta propia consolida los débitos y
+créditos de proveedores y operadores del período y conserva el detalle de cada
+obligación, incluyendo tercero, envío y concepto del tramo. La solicitud de
+reportes queda fuera de este alcance y se implementará junto con el módulo de
+analítica, reportes y predicciones.
+
 Antes de confirmar el envío, el sistema debe validar:
 
 ### Datos generales
@@ -354,7 +379,7 @@ cargarse como texto libre:
 | Área | Opciones sugeridas |
 |---|---|
 | Estado del contenedor | `ACTIVO`, `INACTIVO`, `ASIGNADO`, `EN_TRANSITO`, `EN_PUERTO` |
-| Estado del sensor | `ACTIVO`, `INACTIVO`, `FALLA`, `BATERIA_BAJA` |
+| Estado del sensor | `ACTIVO`, `INACTIVO`, `ALERTA`, `ERROR` |
 | Estado del envío | `PENDIENTE`, `PREPARANDO`, `EN_TRANSITO`, `DEMORADO`, `ENTREGADO`, `CANCELADO` |
 | Prioridad | `NORMAL`, `ALTA`, `URGENTE` |
 | Medio de transporte | `CAMION`, `BARCO`, `AVION`, `TREN` |

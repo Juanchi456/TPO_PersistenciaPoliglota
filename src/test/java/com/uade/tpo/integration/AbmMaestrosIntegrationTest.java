@@ -4,6 +4,7 @@ import com.uade.tpo.config.DatabaseConnectionManager;
 import com.uade.tpo.model.relacional.Cliente;
 import com.uade.tpo.model.relacional.Tercero;
 import com.uade.tpo.model.relacional.Usuario;
+import com.uade.tpo.model.relacional.RolUsuario;
 import com.uade.tpo.service.AbmMaestrosService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -98,7 +99,7 @@ class AbmMaestrosIntegrationTest {
     @Test
     void usuarioCompletaCicloAbmEnPostgreSQLSinProyectarseEnNeo4j() {
         Usuario created = service.altaUsuario(new Usuario(
-                null, null, null, "Usuario", "Integración",
+                null,                 null, RolUsuario.EMPLEADO.id(), "Usuario", "Integración",
                 "usuario-" + RUN_ID + "@mail.com", "clave-secreta",
                 LocalDateTime.now(), "ACTIVO"));
         assertNotNull(created.getIdUsuario());

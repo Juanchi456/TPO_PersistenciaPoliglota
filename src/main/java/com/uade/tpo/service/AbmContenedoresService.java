@@ -80,6 +80,9 @@ public class AbmContenedoresService {
         if (aggregate.sensores().size() != aggregate.asignacionesSensores().size()) {
             throw new IllegalArgumentException("Cada sensor debe estar asignado al contenedor");
         }
+        if (aggregate.sensores().stream().noneMatch(sensor -> "GPS".equalsIgnoreCase(sensor.tipo()))) {
+            throw new IllegalArgumentException("Cada contenedor debe tener al menos un sensor GPS");
+        }
         aggregate.asignacionesSensores().forEach(relation -> {
             if (!aggregate.contenedor().idContenedor().equals(relation.idContenedor())) {
                 throw new IllegalArgumentException("La asignación pertenece a otro contenedor");

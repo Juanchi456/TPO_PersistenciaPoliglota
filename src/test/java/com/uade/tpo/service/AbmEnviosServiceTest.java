@@ -20,6 +20,7 @@ class AbmEnviosServiceTest {
     private final InMemoryShipments shipments = new InMemoryShipments();
     private final RecordingShipmentProjection graph = new RecordingShipmentProjection();
     private AbmEnviosService service;
+    private GenerarEnvioService generator;
 
     @BeforeEach
     void setUp() {
@@ -35,6 +36,16 @@ class AbmEnviosServiceTest {
         operators.data.put(3, new Tercero(3, "JURIDICA", "Operador", "30-12345678-1",
                 "operador@mail.com", "333", "Direccion", "Argentina", "ACTIVO"));
         service = new AbmEnviosService(shipments, clients, suppliers, operators, graph);
+        generator = new GenerarEnvioService(shipments, clients, suppliers, operators, null, graph);
+    }
+
+    @Test
+    void casoDeUsoGeneraElEnvioYProyecta() {
+        EnvioAggregate created = generator.ejecutar(aggregate("ENV-USE-CASE", 1, 1, 2, 3));
+
+        assertEquals("ENV-USE-CASE", created.envio().idEnvio());
+        assertEquals(created, shipments.findById("ENV-USE-CASE").orElseThrow());
+        assertEquals(List.of("upsert:ENV-USE-CASE"), graph.operations);
     }
 
     @Test

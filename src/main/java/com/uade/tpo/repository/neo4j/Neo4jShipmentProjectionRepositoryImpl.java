@@ -35,6 +35,13 @@ public class Neo4jShipmentProjectionRepositoryImpl implements Neo4jShipmentProje
                     OPTIONAL MATCH (e)-[shipmentRelation:USA|TIENE_TRAMO]->()
                     DELETE shipmentRelation
                     """, params("id", e.idEnvio()));
+            for (Contenedor container : aggregate.contenedores()) {
+                run(session, """
+                        MATCH (c:Contenedor {id_contenedor:$id})
+                        OPTIONAL MATCH (c)-[sensorRelation:TIENE_SENSOR]->()
+                        DELETE sensorRelation
+                        """, params("id", container.idContenedor()));
+            }
             run(session, """
                     MERGE (e:Envio {id_envio:$id})
                     SET e.codigo_seguimiento=$tracking, e.id_cliente=$client,
@@ -43,7 +50,7 @@ public class Neo4jShipmentProjectionRepositoryImpl implements Neo4jShipmentProje
                         e.estado=$state, e.prioridad=$priority, e.peso=$weight,
                         e.volumen=$volume, e.costo_total=$cost
                     WITH e
-                    MATCH (c:Cliente {id_cliente:$client})
+                    MERGE (c:Cliente {id_cliente:$client})
                     MERGE (c)-[:SOLICITA]->(e)
                     """, params("id", e.idEnvio(), "tracking", e.codigoSeguimiento(),
                     "client", e.idCliente(), "created", e.fechaCreacion().toString(),
@@ -52,12 +59,35 @@ public class Neo4jShipmentProjectionRepositoryImpl implements Neo4jShipmentProje
                     "weight", number(e.peso()), "volume", number(e.volumen()), "cost", number(e.costoTotal())));
             for (Contenedor container : aggregate.contenedores()) {
                 run(session, """
-                        MATCH (c:Contenedor {id_contenedor:$id})
+                        MERGE (c:Contenedor {id_contenedor:$id})
+                        SET c.codigo_internacional=$code, c.tipo=$type,
+                            c.capacidad=$capacity, c.estado=$state
                         MATCH (e:Envio {id_envio:$shipment})
                         MERGE (e)-[:USA]->(c)
                         """, params("id", container.idContenedor(), "code", container.codigoInternacional(),
                         "type", container.tipo(), "capacity", container.capacidad(), "state", container.estado(),
                         "shipment", e.idEnvio()));
+            }
+            for (Sensor sensor : aggregate.sensores()) {
+                run(session, """
+                        MERGE (s:Sensor {id_sensor:$id})
+                        SET s.numero_serie=$serial, s.tipo=$type, s.fabricante=$manufacturer,
+                            s.modelo=$model, s.fecha_instalacion=$installed,
+                            s.fecha_ultima_lectura=$lastReading, s.estado_actual=$state,
+                            s.bateria_actual=$battery
+                        """, params("id", sensor.idSensor(), "serial", sensor.numeroSerie(),
+                        "type", sensor.tipo(), "manufacturer", sensor.fabricante(),
+                        "model", sensor.modelo(), "installed", temporal(sensor.fechaInstalacion()),
+                        "lastReading", temporal(sensor.fechaUltimaLectura()),
+                        "state", sensor.estadoActual(), "battery", sensor.bateriaActual()));
+            }
+            for (ContenedorSensor assignment : aggregate.asignacionesSensores()) {
+                run(session, """
+                        MATCH (c:Contenedor {id_contenedor:$container}),
+                              (s:Sensor {id_sensor:$sensor})
+                        MERGE (c)-[:TIENE_SENSOR {fecha_desde:$from}]->(s)
+                        """, params("container", assignment.idContenedor(), "sensor", assignment.idSensor(),
+                        "from", temporal(assignment.fechaDesde())));
             }
             for (Tramo segment : aggregate.tramos()) {
                 run(session, """
@@ -72,13 +102,15 @@ public class Neo4jShipmentProjectionRepositoryImpl implements Neo4jShipmentProje
                         "cost", number(segment.costo()), "shipment", segment.idEnvio()));
                 if (segment.idOperadorLogistico() != null) {
                     run(session, """
-                            MATCH (t:Tramo {id_tramo:$segment}), (o:Tercero {id_tercero:$operator})
+                            MATCH (t:Tramo {id_tramo:$segment})
+                            MERGE (o:Tercero {id_tercero:$operator})
                             MERGE (t)-[:REALIZADO_POR]->(o)
                             """, params("segment", segment.idTramo(), "operator", segment.idOperadorLogistico()));
                 }
                 if (segment.idProveedor() != null) {
                     run(session, """
-                            MATCH (t:Tramo {id_tramo:$segment}), (p:Tercero {id_tercero:$provider})
+                            MATCH (t:Tramo {id_tramo:$segment})
+                            MERGE (p:Tercero {id_tercero:$provider})
                             MERGE (t)-[:PROVISTO_POR]->(p)
                             """, params("segment", segment.idTramo(), "provider", segment.idProveedor()));
                 }
@@ -109,5 +141,9 @@ public class Neo4jShipmentProjectionRepositoryImpl implements Neo4jShipmentProje
 
     private static Double number(java.math.BigDecimal value) {
         return value == null ? null : value.doubleValue();
+    }
+
+    private static String temporal(java.time.LocalDateTime value) {
+        return value == null ? null : value.toString();
     }
 }

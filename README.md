@@ -85,12 +85,14 @@ El ABM de contenedores se ejecuta desde `ABM > Contenedores` y administra el
 contenedor junto con sus sensores y asociaciones. PostgreSQL persiste ese
 agregado y Neo4j proyecta las relaciones `Contenedor-Sensor`.
 
-El ABM de envíos se ejecuta desde `ABM > Envios`. El alta de un envío solamente
-selecciona uno o más contenedores existentes, carga los tramos y asigna
-opcionalmente proveedores y operadores logísticos. No crea ni modifica
-contenedores o sensores. PostgreSQL persiste las asignaciones y Neo4j proyecta
-las relaciones `Cliente-Envio`, `Envio-Contenedor` y `Envio-Tramo`. La baja es
-lógica y marca el envío como `CANCELADO`.
+La generación de envíos se ejecuta mediante el caso de uso
+`GenerarEnvioService`, accesible desde `ABM > Envios` únicamente como punto de
+entrada de la terminal. El caso de uso valida el cliente, los contenedores,
+los tramos y las asignaciones opcionales de proveedores y operadores
+logísticos; luego persiste el agregado operativo en PostgreSQL y actualiza la
+proyección en Neo4j. No crea ni modifica contenedores o sensores. El
+`AbmEnviosService` conserva las operaciones de consulta, modificación y baja
+lógica (`CANCELADO`).
 
 Antes de iniciar Docker, copiar `.env.example` como `.env` y reemplazar los
 valores de ejemplo por credenciales locales:
@@ -120,7 +122,146 @@ Para actualizar una instalación existente sin perder datos, ejecutar:
 El script es idempotente para las tablas e índices del modelo actual y aplica
 también las columnas adicionales mediante `ALTER TABLE ... IF NOT EXISTS`.
 
+Para actualizar específicamente el modelo del cierre mensual de proveedores:
+
+```powershell
+.\scripts\migrate-finanzas-cierre-proveedores.ps1
+```
+
+### Datos de prueba para generar un envío
+
+Para cargar un cliente, un proveedor, un operador, un contenedor refrigerado y
+un sensor de temperatura, ejecutar desde PowerShell:
+
+```powershell
+Get-Content .\scripts\seed-envio-prueba.sql -Raw |
+  docker compose exec -T postgres psql -U $env:POSTGRES_USER -d $env:POSTGRES_DB
+```
+
+Si las variables no están definidas en la sesión, utilizar los valores
+configurados en `.env`:
+
+```powershell
+Get-Content .\scripts\seed-envio-prueba.sql -Raw |
+  docker compose exec -T postgres psql -U <usuario> -d <base>
+```
+
+El script es idempotente y carga tres envíos completos con sus efectos
+financieros. Utiliza estos datos:
+
+| Dato | Valor |
+|---|---|
+| Clientes | `9001`, `9002`, `9003` |
+| Envíos | `TEST-ENV-001`, `TEST-ENV-002`, `TEST-ENV-003` |
+| Contenedores | `TEST-CONT-001`, `TEST-CONT-002`, `TEST-CONT-003` |
+| Proveedores | `9101`, `9103` |
+| Operadores logísticos | `9102`, `9104` |
+| Sensores | `TEST-SENS-001`, `TEST-SENS-002`, `TEST-SENS-003` |
+
+Además, crea seis tramos, tres facturas, detalles de factura, cuentas
+corrientes, débitos por envío/tramo y un pago de prueba con su crédito.
+
+Para proyectar los mismos datos en Neo4j, ejecutar después del seed de
+PostgreSQL:
+
+```powershell
+Get-Content .\scripts\seed-envio-prueba-neo4j.cypher -Raw |
+  docker compose exec -T neo4j cypher-shell -u <usuario-neo4j> -p <password-neo4j>
+```
+
+La proyección es idempotente y crea los clientes, terceros, contenedores,
+sensores, envíos, tramos y relaciones `SOLICITA`, `USA`, `TIENE_SENSOR`,
+`TIENE_TRAMO`, `REALIZADO_POR` y `PROVISTO_POR`.
+
+Luego, en `ABM > Envios`, seleccionar alta y completar, por ejemplo:
+
+```text
+ID envío: TEST-ENV-001
+ID cliente: 9001
+Código de seguimiento: TEST-TRACK-001
+Cantidad de contenedores: 1
+ID de contenedor existente: TEST-CONT-001
+Cantidad de tramos: 2
+
+Tramo 1:
+  ID: TEST-TRAMO-001
+  Medio: CAMION
+  Operador: 9102
+  Proveedor: 9101
+
+Tramo 2:
+  ID: TEST-TRAMO-002
+  Medio: CAMION
+  Operador: 9102
+  Proveedor: 9101
+```
+
+Las fechas deben ingresarse siempre con el formato `AAAA-MM-DD`; la aplicación
+las convierte internamente al inicio del día para los campos que requieren
+fecha y hora. Los importes pueden completarse según las indicaciones que
+muestre la terminal. Si se ingresa un valor inválido o falla una validación,
+la terminal informa el error y ofrece reintentar la operación sin cerrar la
+aplicación.
+
+### Finanzas asociadas al alta
+
+El alta del envío también ejecuta la facturación y las cuentas corrientes en
+la misma transacción de PostgreSQL:
+
+* factura emitida y detalle para el cliente por el costo total del envío;
+* débito en la cuenta corriente del cliente;
+* débito por obligación en la cuenta del proveedor y del operador de cada
+  tramo con costo;
+* registro posterior de pagos como créditos contra cuentas de proveedores u
+  operadores;
+* consulta de cuentas y movimientos;
+* cierre mensual idempotente por proveedor y período;
+* consulta del cierre mensual de la cuenta propia por período, con el importe
+  adeudado a cada proveedor y el total a pagar.
+* consulta consolidada de la cuenta corriente propia, con el saldo pendiente
+  por proveedor u operador y el total adeudado.
+
+La factura se identifica por envío y fecha de emisión, por lo que un reintento
+no duplica el registro. Neo4j se actualiza únicamente después de confirmar
+PostgreSQL. Las operaciones de consulta, pago y cierre están disponibles
+mediante `FinanzasService`.
+
+La solicitud de reportes no forma parte todavía del menú financiero. Se
+implementará junto con el módulo de analítica, reportes y predicciones.
+
+El plan de implementación del módulo de Monitoreo, IoT y Seguimiento está
+documentado en
+[condiciones_necesarias_para_promocionar.md](documentacion/condiciones_necesarias_para_promocionar.md),
+incluyendo el formato de lecturas, el simulador automático, el ABM de reglas,
+la generación de alertas e incidentes y las consultas por contenedor.
+Como primer paso del plan, los estados de sensores fueron normalizados a
+`ACTIVO`, `INACTIVO`, `ALERTA` y `ERROR`, y cada contenedor nuevo o modificado
+debe tener al menos un sensor GPS.
+
+La simulación inicial de lecturas IoT está disponible desde
+`Menú principal > Monitoreo e IoT`. La cantidad ingresada representa rondas:
+cada ronda genera una lectura para cada sensor activo de cada contenedor
+activo. Algunas rondas generan alertas de temperatura simuladas para validar
+el flujo; serán reemplazadas por la evaluación del ABM de reglas en el paso
+siguiente.
+
+El ABM de reglas de monitoreo está disponible desde
+`Menú principal > Monitoreo e IoT > ABM reglas de monitoreo`. Permite crear,
+listar, modificar y desactivar reglas con tipo de sensor, variable, operador,
+umbral, unidad, severidad y vigencia.
+
 ### Pruebas automatizadas
+
+Los usuarios solo pueden tener uno de estos roles:
+
+```text
+1 - EMPLEADO
+2 - ADMINISTRADOR
+```
+
+La asignación del rol es obligatoria al crear o modificar un usuario. La
+terminal muestra el catálogo como opciones numeradas y no permite ingresar un
+ID de rol arbitrario.
 
 Los casos unitarios del ABM se encuentran en `src/test/java`. No requieren
 Docker ni conexión a bases de datos: utilizan repositories en memoria y una

@@ -22,14 +22,25 @@ import com.uade.tpo.model.relacional.Estado;
 import com.uade.tpo.model.relacional.MedioTransporte;
 import com.uade.tpo.model.relacional.PrioridadEnvio;
 import com.uade.tpo.model.relacional.TipoPersona;
+import com.uade.tpo.model.relacional.RolUsuario;
 import com.uade.tpo.model.relacional.Tramo;
+import com.uade.tpo.model.relacional.CuentaCorriente;
+import com.uade.tpo.model.relacional.CierreMensualProveedor;
+import com.uade.tpo.model.relacional.MovimientoCuenta;
+import com.uade.tpo.model.relacional.Pago;
+import com.uade.tpo.model.relacional.ReglaMonitoreo;
 import com.uade.tpo.service.AbmEnviosService;
+import com.uade.tpo.service.GenerarEnvioService;
 import com.uade.tpo.service.AbmContenedoresService;
 import com.uade.tpo.service.AbmMaestrosService;
+import com.uade.tpo.service.FinanzasService;
+import com.uade.tpo.service.SimuladorIoTService;
+import com.uade.tpo.service.AbmReglasMonitoreoService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.List;
 import java.util.Scanner;
@@ -41,7 +52,11 @@ public class MenuPrincipal {
         try (Scanner scanner = new Scanner(System.in)) {
             AbmMaestrosService abm = AbmMaestrosService.fromDatabase();
             AbmEnviosService envios = AbmEnviosService.fromDatabase();
+            GenerarEnvioService generarEnvios = GenerarEnvioService.fromDatabase();
             AbmContenedoresService contenedores = AbmContenedoresService.fromDatabase();
+            SimuladorIoTService simuladorIoT = new SimuladorIoTService(contenedores);
+            AbmReglasMonitoreoService reglas = new AbmReglasMonitoreoService();
+            FinanzasService finanzas = new FinanzasService();
             boolean salir = false;
             while (!salir) {
                 mostrarOpciones();
@@ -50,8 +65,9 @@ public class MenuPrincipal {
                     switch (option) {
                         case "1" -> verificarConexiones();
                         case "2" -> mostrarConfiguracion();
-                        case "3" -> menuAbm(scanner, abm, envios, contenedores);
-                        case "4" -> ConsoleUtils.printWarning("Modulo Procesos Periodicos: pendiente de implementacion.");
+                        case "3" -> menuAbm(scanner, abm, envios, generarEnvios, contenedores);
+                        case "4" -> menuFinanzas(scanner, finanzas);
+                        case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas);
                         case "0" -> salir = true;
                         default -> ConsoleUtils.printError("Opcion no valida.");
                     }
@@ -59,12 +75,171 @@ public class MenuPrincipal {
                     ConsoleUtils.printError(e.getMessage() == null ? "No se pudo completar la operacion." : e.getMessage());
                 }
             }
+
         } finally {
             DatabaseConnectionManager.getInstance().close();
         }
     }
 
+    private void menuFinanzas(Scanner scanner, FinanzasService finanzas) {
+        boolean back = false;
+        while (!back) {
+            ConsoleUtils.printHeader("CUENTAS CORRIENTES Y FINANZAS");
+            System.out.println(" [1] Listar cuentas corrientes\n [2] Ver mi cuenta corriente\n" +
+                    " [3] Ver movimientos de una cuenta\n [4] Registrar pago a proveedor/operador\n" +
+                    " [5] Cierre mensual de proveedores\n [0] Volver");
+            try {
+                switch (read(scanner, "Seleccione una opcion: ")) {
+                    case "1" -> finanzas.listarCuentasCorrientes().forEach(this::printCuenta);
+                    case "2" -> mostrarCuentaPropia(finanzas);
+                    case "3" -> {
+                        int cuenta = readInt(scanner, "ID de cuenta corriente: ");
+                        finanzas.listarMovimientos(cuenta).forEach(movimiento ->
+                                System.out.printf("%s | %s | %s | importe %s | saldo %s | envío %s%n",
+                                        movimiento.fecha(), movimiento.tipo(), movimiento.concepto(),
+                                        movimiento.importe(), movimiento.saldoResultante(),
+                                        movimiento.idEnvio() == null ? "-" : movimiento.idEnvio()));
+                    }
+
+                    case "4" -> {
+                        Pago pago = new Pago();
+                        pago.setIdTercero(readInt(scanner, "ID del proveedor u operador: "));
+                        pago.setTipoPago("PAGO");
+                        pago.setFechaPago(readDate(scanner, "Fecha del pago (AAAA-MM-DD): ", LocalDate.now()));
+                        pago.setMonto(new BigDecimal(read(scanner, "Monto: ")));
+                        pago.setMedioPago(read(scanner, "Medio de pago: "));
+                        finanzas.registrarPago(pago);
+                        ConsoleUtils.printSuccess("Pago registrado correctamente.");
+                    }
+                    case "5" -> {
+                        LocalDate desde = readDate(scanner, "Desde (AAAA-MM-DD): ", null);
+                        LocalDate hasta = readDate(scanner, "Hasta (AAAA-MM-DD): ", null);
+                        mostrarCierreMensualProveedores(finanzas, desde, hasta);
+                    }
+                    case "0" -> back = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(e.getMessage() == null ? "No se pudo completar la operacion." : e.getMessage());
+            }
+        }
+    }
+
+    private void menuMonitoreo(Scanner scanner, SimuladorIoTService simulador,
+                               AbmReglasMonitoreoService reglas) {
+        ConsoleUtils.printHeader("MONITOREO E IOT");
+        System.out.println(" [1] Simular lecturas para sensores activos\n [2] ABM reglas de monitoreo\n [0] Volver");
+        switch (read(scanner, "Seleccione una opcion: ")) {
+            case "1" -> {
+                int cantidad = readInt(scanner, "Cantidad de lecturas por sensor: ");
+                SimuladorIoTService.SimulationResult result = simulador.generar(cantidad);
+                ConsoleUtils.printSuccess(String.format(
+                        "Se generaron %d lecturas para %d sensores activos. Alertas generadas: %d.",
+                        result.lecturasGeneradas(), result.sensoresActivos(), result.alertasGeneradas()));
+            }
+            case "2" -> menuReglas(scanner, reglas);
+            case "0" -> { }
+            default -> ConsoleUtils.printError("Opcion no valida.");
+        }
+    }
+
+    private void menuReglas(Scanner scanner, AbmReglasMonitoreoService service) {
+        switch (crudOption(scanner, "REGLAS DE MONITOREO")) {
+            case "1" -> {
+                service.alta(readRegla(scanner, null));
+                ConsoleUtils.printSuccess("Regla creada correctamente.");
+            }
+            case "2" -> service.listar().forEach(System.out::println);
+            case "3" -> {
+                String id = read(scanner, "ID de regla: ");
+                service.modificar(readRegla(scanner, service.listar().stream()
+                        .filter(r -> r.idRegla().equals(id)).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("Regla inexistente: " + id))));
+                ConsoleUtils.printSuccess("Regla modificada correctamente.");
+            }
+            case "4" -> {
+                service.baja(read(scanner, "ID de regla: "));
+                ConsoleUtils.printSuccess("Regla desactivada correctamente.");
+            }
+            case "0" -> { }
+            default -> ConsoleUtils.printError("Opcion no valida.");
+        }
+    }
+
+    private ReglaMonitoreo readRegla(Scanner scanner, ReglaMonitoreo old) {
+        String id = read(scanner, "ID de regla: ", old == null ? null : old.idRegla());
+        String tipo = chooseValue(scanner, "Tipo de sensor", values(TipoSensor.values()),
+                old == null ? null : old.tipoSensor());
+        String variable = read(scanner, "Variable: ", old == null ? null : old.variable());
+        String operador = chooseValue(scanner, "Operador", List.of(">", ">=", "<", "<=", "="),
+                old == null ? ">" : old.operador());
+        BigDecimal umbralDecimal = readDecimal(scanner, "Valor umbral: ",
+                old == null || old.valorUmbral() == null ? null : BigDecimal.valueOf(old.valorUmbral()));
+        Double umbral = umbralDecimal == null ? null : umbralDecimal.doubleValue();
+        String unidad = read(scanner, "Unidad: ", old == null ? null : old.unidad());
+        String severidad = chooseValue(scanner, "Severidad", List.of("BAJA", "MEDIA", "ALTA", "CRITICA"),
+                old == null ? "MEDIA" : old.severidad());
+        String estado = chooseValue(scanner, "Estado", List.of("ACTIVO", "INACTIVO"),
+                old == null ? "ACTIVO" : old.estado());
+        LocalDateTime desde = readDateTime(scanner, "Vigencia desde (AAAA-MM-DD): ",
+                old == null ? LocalDateTime.now() : old.fechaVigenciaDesde());
+        LocalDateTime hasta = readDateTime(scanner, "Vigencia hasta (AAAA-MM-DD, vacío = sin límite): ",
+                old == null ? null : old.fechaVigenciaHasta());
+        return new ReglaMonitoreo(id, tipo, variable, operador, umbral, unidad, severidad, estado, desde, hasta);
+    }
+
+    private void mostrarCuentaPropia(FinanzasService finanzas) {
+        BigDecimal saldoTotal = BigDecimal.ZERO;
+        boolean hayCuentas = false;
+        System.out.println("\nMI CUENTA CORRIENTE | obligaciones con proveedores y operadores");
+        for (CuentaCorriente cuenta : finanzas.listarCuentasCorrientes()) {
+            if (!esCuentaPropia(cuenta)) {
+                continue;
+            }
+            hayCuentas = true;
+            BigDecimal saldo = cuenta.getSaldo() == null ? BigDecimal.ZERO : cuenta.getSaldo();
+            saldoTotal = saldoTotal.add(saldo);
+            System.out.printf("Cuenta %d | tercero %d | %s | saldo pendiente %s %s%n",
+                    cuenta.getIdCuenta(), cuenta.getIdTercero(), cuenta.getTipoCuenta(),
+                    saldo, cuenta.getMoneda());
+        }
+        if (!hayCuentas) {
+            System.out.println("No hay obligaciones registradas en la cuenta propia.");
+            return;
+        }
+        System.out.printf("TOTAL ADEUDADO DE LA CUENTA PROPIA: %s%n", saldoTotal);
+    }
+
+    private boolean esCuentaPropia(CuentaCorriente cuenta) {
+        return "PROVEEDOR".equalsIgnoreCase(cuenta.getTipoCuenta())
+                || "OPERADOR_LOGISTICO".equalsIgnoreCase(cuenta.getTipoCuenta());
+    }
+
+    private void mostrarCierreMensualProveedores(FinanzasService finanzas, LocalDate desde, LocalDate hasta) {
+        System.out.printf("%nCIERRE MENSUAL DE PROVEEDORES | periodo %s a %s%n", desde, hasta);
+        List<CierreMensualProveedor> cierres = finanzas.cerrarMesProveedores(desde, hasta);
+        if (cierres.isEmpty()) {
+            System.out.println("No hay proveedores con cuenta corriente.");
+            return;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (CierreMensualProveedor cierre : cierres) {
+            System.out.printf("Proveedor %d | debitos %s | creditos %s | saldo pendiente %s%n",
+                    cierre.idTercero(), cierre.totalDebitos(), cierre.totalCreditos(),
+                    cierre.saldoPendiente());
+            total = total.add(cierre.saldoPendiente());
+        }
+        System.out.printf("TOTAL A PAGAR A PROVEEDORES: %s%n", total);
+    }
+
+    private void printCuenta(CuentaCorriente cuenta) {
+        System.out.printf("Cuenta %d | tercero %d | %s | saldo %s %s%n",
+                cuenta.getIdCuenta(), cuenta.getIdTercero(), cuenta.getTipoCuenta(),
+                cuenta.getSaldo(), cuenta.getMoneda());
+    }
+
     private void menuAbm(Scanner scanner, AbmMaestrosService abm, AbmEnviosService envios,
+                         GenerarEnvioService generarEnvios,
                          AbmContenedoresService contenedores) {
         boolean back = false;
         while (!back) {
@@ -76,7 +251,7 @@ public class MenuPrincipal {
                 case "3" -> menuTerceros(scanner, abm, false);
                 case "4" -> menuUsuarios(scanner, abm);
                 case "5" -> menuContenedores(scanner, contenedores);
-                case "6" -> menuEnvios(scanner, envios);
+                case "6" -> menuEnvios(scanner, envios, generarEnvios);
                 case "0" -> back = true;
                 default -> ConsoleUtils.printError("Opcion no valida.");
             }
@@ -153,29 +328,64 @@ public class MenuPrincipal {
         return java.util.Arrays.stream(options).map(Enum::name).toList();
     }
 
-    private void menuEnvios(Scanner scanner, AbmEnviosService service) {
+    private void menuEnvios(Scanner scanner, AbmEnviosService service, GenerarEnvioService generator) {
                 switch (crudOption(scanner, "ENVIOS")) {
-                    case "1" -> {
-                        EnvioAggregate created = service.alta(readEnvioAggregate(scanner, null));
-                        ConsoleUtils.printSuccess("Envío creado: " + created.envio().idEnvio() + ". Relaciones proyectadas en Neo4j.");
-                    }
+                    case "1" -> generateShipment(scanner, generator);
                     case "2" -> {
                         for (EnvioAggregate item : service.listar()) printEnvio(item);
                     }
                     case "3" -> {
-                        String id = read(scanner, "ID del envío: ");
-                        EnvioAggregate existing = service.buscar(id);
-                        service.modificar(readEnvioAggregate(scanner, existing));
-                        ConsoleUtils.printSuccess("Envío y sus relaciones modificados.");
+                        modifyShipment(scanner, service);
                     }
                     case "4" -> {
-                        service.baja(read(scanner, "ID del envío: "));
-                        ConsoleUtils.printSuccess("Envío cancelado lógicamente y actualizado en Neo4j.");
+                        cancelShipment(scanner, service);
                     }
                     case "0" -> { }
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
             }
+
+    private void generateShipment(Scanner scanner, GenerarEnvioService generator) {
+        while (true) {
+            try {
+                EnvioAggregate created = generator.ejecutar(readEnvioAggregate(scanner, null));
+                ConsoleUtils.printSuccess("Envío creado: " + created.envio().idEnvio()
+                        + ". Relaciones proyectadas en Neo4j.");
+                return;
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+                if (!confirmRetry(scanner)) return;
+            }
+        }
+    }
+
+    private void modifyShipment(Scanner scanner, AbmEnviosService service) {
+        while (true) {
+            try {
+                String id = read(scanner, "ID del envío: ");
+                EnvioAggregate existing = service.buscar(id);
+                service.modificar(readEnvioAggregate(scanner, existing));
+                ConsoleUtils.printSuccess("Envío y sus relaciones modificados.");
+                return;
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+                if (!confirmRetry(scanner)) return;
+            }
+        }
+    }
+
+    private void cancelShipment(Scanner scanner, AbmEnviosService service) {
+        while (true) {
+            try {
+                service.baja(read(scanner, "ID del envío: "));
+                ConsoleUtils.printSuccess("Envío cancelado lógicamente y actualizado en Neo4j.");
+                return;
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+                if (!confirmRetry(scanner)) return;
+            }
+        }
+    }
 
     private EnvioAggregate readEnvioAggregate(Scanner s, EnvioAggregate current) {
                 Envio old = current == null ? null : current.envio();
@@ -184,10 +394,10 @@ public class MenuPrincipal {
                         readNullableInt(s, "ID cliente: ", old == null ? null : old.idCliente()),
                         read(s, "Código de seguimiento: ", old == null ? null : old.codigoSeguimiento()),
                         readDate(s, "Fecha creación (AAAA-MM-DD): ", old == null ? LocalDate.now() : old.fechaCreacion()),
-                        readDateTime(s, "Despacho planificado (AAAA-MM-DDTHH:MM): ", old == null ? null : old.fechaDespachoPlanificada()),
-                        readDateTime(s, "Despacho real (AAAA-MM-DDTHH:MM): ", old == null ? null : old.fechaDespachoReal()),
-                        readDateTime(s, "Entrega planificada (AAAA-MM-DDTHH:MM): ", old == null ? null : old.fechaEntregaPlanificada()),
-                        readDateTime(s, "Entrega real (AAAA-MM-DDTHH:MM): ", old == null ? null : old.fechaEntregaReal()),
+                        readDateTime(s, "Despacho planificado (AAAA-MM-DD): ", old == null ? null : old.fechaDespachoPlanificada()),
+                        readDateTime(s, "Despacho real (AAAA-MM-DD): ", old == null ? null : old.fechaDespachoReal()),
+                        readDateTime(s, "Entrega planificada (AAAA-MM-DD): ", old == null ? null : old.fechaEntregaPlanificada()),
+                        readDateTime(s, "Entrega real (AAAA-MM-DD): ", old == null ? null : old.fechaEntregaReal()),
                         read(s, "Origen: ", old == null ? null : old.origen()),
                         read(s, "País origen: ", old == null ? null : old.origenPais()),
                         read(s, "Destino: ", old == null ? null : old.destino()),
@@ -216,8 +426,8 @@ public class MenuPrincipal {
                 for (int i = 1; i <= segmentCount; i++) {
                     segments.add(new Tramo(read(s, "ID tramo " + i + ": "), id, i,
                             chooseValue(s, "Medio de transporte", values(MedioTransporte.values()), null), null, null,
-                            readDateTime(s, "Salida planificada: ", null), null,
-                            readDateTime(s, "Llegada estimada: ", null), null, "PENDIENTE",
+                            readDateTime(s, "Salida planificada (AAAA-MM-DD): ", null), null,
+                            readDateTime(s, "Llegada estimada (AAAA-MM-DD): ", null), null, "PENDIENTE",
                             readDecimal(s, "Costo del tramo: ", null),
                             readNullableInt(s, "ID operador logístico (opcional): ", null),
                             readNullableInt(s, "ID proveedor (opcional): ", null)));
@@ -235,13 +445,21 @@ public class MenuPrincipal {
             }
 
     private LocalDate readDate(Scanner s, String prompt, LocalDate defaultValue) {
-                String value = read(s, prompt, defaultValue == null ? null : defaultValue.toString());
-                return value == null || value.isBlank() ? null : LocalDate.parse(value);
+                while (true) {
+                    String value = read(s, prompt, defaultValue == null ? null : defaultValue.toString());
+                    if (value == null || value.isBlank()) return null;
+                    try {
+                        return LocalDate.parse(value, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+                    } catch (DateTimeParseException e) {
+                        ConsoleUtils.printError("Formato inválido. Use AAAA-MM-DD.");
+                    }
+                }
             }
 
-    private LocalDateTime readDateTime(Scanner s, String prompt, LocalDateTime defaultValue) {
-                String value = read(s, prompt, defaultValue == null ? null : defaultValue.toString());
-                return value == null || value.isBlank() ? null : LocalDateTime.parse(value);
+            private LocalDateTime readDateTime(Scanner s, String prompt, LocalDateTime defaultValue) {
+                LocalDate defaultDate = defaultValue == null ? null : defaultValue.toLocalDate();
+                LocalDate value = readDate(s, prompt, defaultDate);
+                return value == null ? null : value.atStartOfDay();
             }
 
     private BigDecimal readDecimal(Scanner s, String prompt, BigDecimal defaultValue) {
@@ -359,7 +577,9 @@ public class MenuPrincipal {
     private Usuario readUsuario(Scanner s, Usuario u) {
         Usuario result = u == null ? new Usuario() : u;
         result.setIdCliente(readNullableInt(s, "ID cliente: ", result.getIdCliente()));
-        result.setIdRol(readNullableInt(s, "ID rol: ", result.getIdRol()));
+        String defaultRole = result.getIdRol() == null ? null : RolUsuario.fromId(result.getIdRol()).name();
+        result.setIdRol(RolUsuario.valueOf(chooseValue(s, "Rol de usuario",
+                values(RolUsuario.values()), defaultRole)).id());
         result.setNombre(read(s, "Nombre: ", result.getNombre()));
         result.setApellido(read(s, "Apellido: ", result.getApellido()));
         result.setEmail(read(s, "Email: ", result.getEmail()));
@@ -376,6 +596,16 @@ public class MenuPrincipal {
         System.out.print(prompt + (defaultValue == null ? "" : "[" + defaultValue + "] "));
         String value = s.nextLine().trim();
         return value.isEmpty() ? defaultValue : value;
+    }
+
+    private boolean confirmRetry(Scanner s) {
+        String answer = read(s, "¿Reintentar la operación? [S/n]: ", "S");
+        return answer == null || answer.isBlank() || answer.equalsIgnoreCase("s")
+                || answer.equalsIgnoreCase("si") || answer.equalsIgnoreCase("sí");
+    }
+
+    private static String messageOf(RuntimeException error) {
+        return error.getMessage() == null ? "No se pudo completar la operación." : error.getMessage();
     }
 
     private int readInt(Scanner s, String prompt) {
@@ -426,7 +656,8 @@ public class MenuPrincipal {
         System.out.println(" [1] Verificar conectividad");
         System.out.println(" [2] Ver configuracion");
         System.out.println(" [3] ABM de clientes, proveedores, operadores y usuarios");
-        System.out.println(" [4] Reportes y procesos periodicos [En construccion]");
+        System.out.println(" [4] Cuentas corrientes, facturacion y finanzas");
+        System.out.println(" [5] Monitoreo e IoT");
         System.out.println(" [0] Salir");
     }
 

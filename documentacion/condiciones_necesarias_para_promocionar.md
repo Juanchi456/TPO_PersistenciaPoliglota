@@ -5,6 +5,8 @@
 ## 1. Módulo de Gestión y Configuración (ABM)
 * ABM Clientes
 * ABM Usuarios y Roles
+  * Roles disponibles: `EMPLEADO` y `ADMINISTRADOR`
+  * Todo usuario debe tener uno de esos roles asignado
 * ABM Sesiones activas  
 * ABM Proveedores
 * ABM Operadores Logísticos preguntar
@@ -20,7 +22,7 @@
 ## 2. Cuentas Corrientes, Facturación y Finanzas
 * **Cuenta Corriente - Facturación y Cobros (clientes):**
   la cuenta cte del cliente cambia cuando un cliente me contrata un servicio
-  * Solicitud de reportes
+  * Solicitud de reportes (pendiente; se implementará con Analítica, Reportes y Predicciones)
   gasto por mes, etc.
   * Facturación automática
   cuando yo genero un envío (la operación principal de negocio) pasara lo siguiente:
@@ -33,15 +35,42 @@
   el registro de pagos son los pagos a los proveedores, operadores logísticos
   * Gestión de cuentas corrientes
   poder ver las cuentas corrientes que tengo de los clientes y la mia
+    incluyendo el saldo pendiente consolidado de proveedores y operadores.
   * Cierre mensual de cuentas corrientes  
   registro de cuanto le debemos a los proveedores por mes
 * **Cuenta Corriente - Facturación y Pagos (proveedores y operadores logísticos)**
   mi cuenta corriente, cambia cuando yo contrato un servicio
 
+### Estado de implementación
+
+Los datos de prueba de los envíos deben estar disponibles tanto en PostgreSQL
+como en Neo4j. El seed relacional se encuentra en
+`scripts/seed-envio-prueba.sql` y su proyección idempotente en
+`scripts/seed-envio-prueba-neo4j.cypher`. La proyección debe incluir los nodos
+maestros y las relaciones operativas del envío, no solamente el nodo
+`Envio`.
+
+El alta de un envío ejecuta estos efectos financieros en una única transacción
+de PostgreSQL:
+
+* factura emitida y detalle para el cliente;
+* débito en la cuenta corriente del cliente;
+* débitos por obligaciones de cada proveedor y operador asignado a un tramo;
+* cuentas corrientes creadas automáticamente por tercero y tipo;
+* registro de pagos a proveedores u operadores como créditos;
+* consulta y gestión de cuentas corrientes y movimientos;
+* cierre mensual idempotente por proveedor y período, con el total adeudado a
+  todos los proveedores;
+* solicitud de reportes: pendiente hasta implementar el módulo de analítica,
+  reportes y predicciones.
+
+La proyección en Neo4j se realiza después de confirmar esa transacción. Si
+falla la facturación o una cuenta corriente, el envío tampoco se confirma.
+
 
 ## 3. Monitoreo, IoT y Seguimiento
 * **Monitorear envíos - sensores - contenedores - Eventos:**
-  * Registro continuo de lecturas IoT  preguntar
+  * Registro continuo de lecturas IoT
   un registro automático cada x minutos, por ejemplo
   * Consulta histórica de lecturas (contenedor / sensores)
   * Reconstrucción del recorrido de un contenedor
@@ -50,11 +79,62 @@
    un contenedor tiene sensores
   * Control de estado de sensores
   verificar estado de sensores
-  * Alertas de estado de los sensores preguntar
+  * Alertas de estado de los sensores
   si un sensor esta en un estado que represente una alerta, generarla
   * Generación de alertas
   * Gestión de trayectos de cada envío (seguimiento)
   * Detección de incidentes
+
+### Plan de acción del módulo
+
+1. **Normalizar el modelo de sensores**
+   - Definir los estados `ACTIVO`, `INACTIVO`, `ALERTA` y `ERROR`.
+   - Garantizar que cada contenedor tenga un sensor GPS.
+   - Mantener la relación contenedor-sensor en PostgreSQL.
+
+2. **Definir y persistir las lecturas IoT**
+   - Simular lecturas automáticamente cada intervalo configurable.
+   - Usar MongoDB para las lecturas de alta frecuencia.
+   - Identificar cada lectura con sensor, contenedor, envío y fecha/hora.
+   - Soportar variables como temperatura, humedad, vibración y posición GPS.
+   - Guardar las coordenadas GPS como GeoJSON `Point`, en orden longitud/latitud.
+
+3. **Implementar el ABM de reglas de monitoreo**
+   - Crear, listar, modificar y desactivar reglas.
+   - Configurar tipo de sensor, variable, operador, umbral, unidad y severidad.
+   - Validar operadores (`>`, `>=`, `<`, `<=`, `=`) y vigencia.
+   - Persistir la configuración en la tabla `regla_monitoreo` de PostgreSQL.
+
+4. **Evaluar lecturas y generar alertas**
+   - Buscar reglas vigentes compatibles con cada lectura.
+   - Comparar el valor observado contra el umbral configurado.
+   - Crear alertas con la lectura, regla, valor, umbral, severidad y ubicación.
+   - Evitar alertas duplicadas para el mismo evento.
+
+5. **Generar y administrar incidentes**
+   - Crear un incidente cuando una alerta represente un problema operativo.
+   - Asociarlo con sensor, contenedor, envío, cliente, país y coordenadas.
+   - Evitar duplicar incidentes abiertos para la misma condición.
+   - Permitir estados `ABIERTO`, `EN_TRATAMIENTO`, `RESUELTO` y `CERRADO`.
+
+6. **Implementar las consultas operativas**
+   - Seleccionar primero un contenedor.
+   - Consultar sus sensores y estados.
+   - Consultar lecturas históricas por sensor o contenedor.
+   - Consultar alertas e incidentes de sus sensores.
+   - Consultar el recorrido mediante coordenadas ordenadas por fecha, sin mapa.
+
+7. **Preparar analítica y predicciones**
+   - Conservar país, cliente, envío, sensor, contenedor, severidad y fechas.
+   - Permitir análisis de incidentes por país, estado, cliente y ruta.
+   - Permitir detectar anomalías de temperatura y otros valores.
+
+8. **Validar el módulo**
+   - Probar lecturas normales y fuera de rango.
+   - Probar generación y no duplicación de alertas.
+   - Probar creación y resolución de incidentes.
+   - Probar consultas jerárquicas contenedor → sensores → lecturas/alertas.
+   - Probar la reconstrucción de posiciones GPS.
 
 
 ## 4. Analítica, Reportes y Predicciones

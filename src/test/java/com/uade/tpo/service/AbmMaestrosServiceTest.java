@@ -3,6 +3,7 @@ package com.uade.tpo.service;
 import com.uade.tpo.model.relacional.Cliente;
 import com.uade.tpo.model.relacional.Tercero;
 import com.uade.tpo.model.relacional.Usuario;
+import com.uade.tpo.model.relacional.RolUsuario;
 import com.uade.tpo.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,6 +118,15 @@ class AbmMaestrosServiceTest {
         assertTrue(graph.operations.isEmpty());
     }
 
+    @Test
+    void rechazaUsuarioSinRol() {
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.altaUsuario(new Usuario(null, null, null, "SinRol", "Perez",
+                        "sinrol@mail.com", "password", LocalDateTime.now(), "ACTIVO")));
+
+        assertEquals("El rol del usuario es obligatorio", error.getMessage());
+    }
+
     private static Cliente cliente(Integer id, String name) {
         return new Cliente(id, name, "20-12345678-9", name.toLowerCase().replace(" ", "") + "@mail.com",
                 "1122334455", "Direccion 1", "Argentina", "ACTIVO");
@@ -129,7 +139,7 @@ class AbmMaestrosServiceTest {
     }
 
     private static Usuario usuario(Integer id, String name) {
-        return new Usuario(id, null, null, name, "Perez", name.toLowerCase() + "@mail.com",
+        return new Usuario(id, null, RolUsuario.EMPLEADO.id(), name, "Perez", name.toLowerCase() + "@mail.com",
                 "password", LocalDateTime.now(), "ACTIVO");
     }
 

@@ -47,9 +47,9 @@ ensureCollection("LecturasIoT", {
   validationAction: "error"
 });
 database.LecturasIoT.createIndex({ "sensor.id_sensor": 1, "fecha_y_hora": -1 });
-database.LecturasIoT.createIndex({ id_sensor: 1, fecha_hora: -1 });
-database.LecturasIoT.createIndex({ id_contenedor: 1, fecha_hora: -1 });
-database.LecturasIoT.createIndex({ id_envio: 1, fecha_hora: -1 });
+database.LecturasIoT.createIndex({ id_sensor: 1, fecha_y_hora: -1 });
+database.LecturasIoT.createIndex({ id_contenedor: 1, fecha_y_hora: -1 });
+database.LecturasIoT.createIndex({ id_envio: 1, fecha_y_hora: -1 });
 database.LecturasIoT.createIndex({ posicion_gps: "2dsphere" });
 
 ensureCollection("Chats");
