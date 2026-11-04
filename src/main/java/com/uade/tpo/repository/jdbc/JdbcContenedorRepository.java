@@ -9,6 +9,7 @@ import com.uade.tpo.repository.ContenedorRepository;
 import com.uade.tpo.repository.RepositoryException;
 
 import java.sql.*;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -114,6 +115,30 @@ public class JdbcContenedorRepository implements ContenedorRepository {
             return result;
         } catch (SQLException ex) {
             throw new RepositoryException("No se pudieron consultar los contenedores", ex);
+        }
+    }
+
+    @Override
+    public Optional<String> findEnvioId(String idContenedor, LocalDateTime fecha) {
+        try (Connection connection = connections.getPostgresConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     SELECT id_envio
+                     FROM envio_contenedor
+                     WHERE id_contenedor=?
+                       AND fecha_asignacion <= ?
+                       AND (fecha_desasignacion IS NULL OR ? < fecha_desasignacion)
+                     ORDER BY fecha_asignacion DESC
+                     LIMIT 1
+                     """)) {
+            Timestamp momento = timestamp(fecha);
+            statement.setString(1, idContenedor);
+            statement.setTimestamp(2, momento);
+            statement.setTimestamp(3, momento);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? Optional.of(result.getString("id_envio")) : Optional.empty();
+            }
+        } catch (SQLException ex) {
+            throw new RepositoryException("No se pudo resolver el envío del contenedor " + idContenedor, ex);
         }
     }
 

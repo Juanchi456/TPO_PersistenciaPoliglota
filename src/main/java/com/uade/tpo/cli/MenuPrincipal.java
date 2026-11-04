@@ -36,10 +36,12 @@ import com.uade.tpo.service.AbmMaestrosService;
 import com.uade.tpo.service.FinanzasService;
 import com.uade.tpo.service.SimuladorIoTService;
 import com.uade.tpo.service.AbmReglasMonitoreoService;
+import com.uade.tpo.service.MonitoreoService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.List;
@@ -54,8 +56,10 @@ public class MenuPrincipal {
             AbmEnviosService envios = AbmEnviosService.fromDatabase();
             GenerarEnvioService generarEnvios = GenerarEnvioService.fromDatabase();
             AbmContenedoresService contenedores = AbmContenedoresService.fromDatabase();
-            SimuladorIoTService simuladorIoT = new SimuladorIoTService(contenedores);
             AbmReglasMonitoreoService reglas = new AbmReglasMonitoreoService();
+            MonitoreoService monitoreo = new MonitoreoService(
+                    DatabaseConnectionManager.getInstance().getMongoDatabase(), reglas, contenedores);
+            SimuladorIoTService simuladorIoT = new SimuladorIoTService(contenedores, monitoreo);
             FinanzasService finanzas = new FinanzasService();
             boolean salir = false;
             while (!salir) {
@@ -67,7 +71,7 @@ public class MenuPrincipal {
                         case "2" -> mostrarConfiguracion();
                         case "3" -> menuAbm(scanner, abm, envios, generarEnvios, contenedores);
                         case "4" -> menuFinanzas(scanner, finanzas);
-                        case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas);
+                        case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas, monitoreo);
                         case "0" -> salir = true;
                         default -> ConsoleUtils.printError("Opcion no valida.");
                     }
@@ -126,22 +130,99 @@ public class MenuPrincipal {
     }
 
     private void menuMonitoreo(Scanner scanner, SimuladorIoTService simulador,
-                               AbmReglasMonitoreoService reglas) {
+                               AbmReglasMonitoreoService reglas, MonitoreoService monitoreo) {
         ConsoleUtils.printHeader("MONITOREO E IOT");
-        System.out.println(" [1] Simular lecturas para sensores activos\n [2] ABM reglas de monitoreo\n [0] Volver");
+        System.out.println(" [1] Simular lecturas para sensores activos\n [2] ABM reglas de monitoreo\n" +
+                " [3] Procesar alertas e incidentes\n [4] Listar alertas activas\n" +
+                " [5] Gestionar incidentes abiertos\n [6] Consultas por contenedor\n" +
+                " [7] DEBUG: Limpiar lecturas, alertas e incidentes\n [0] Volver");
         switch (read(scanner, "Seleccione una opcion: ")) {
             case "1" -> {
                 int cantidad = readInt(scanner, "Cantidad de lecturas por sensor: ");
                 SimuladorIoTService.SimulationResult result = simulador.generar(cantidad);
                 ConsoleUtils.printSuccess(String.format(
-                        "Se generaron %d lecturas para %d sensores activos. Alertas generadas: %d.",
-                        result.lecturasGeneradas(), result.sensoresActivos(), result.alertasGeneradas()));
+                        "Se generaron %d lecturas para %d sensores activos. Alertas: %d. Incidentes: %d.",
+                        result.lecturasGeneradas(), result.sensoresActivos(),
+                        result.alertasGeneradas(), result.incidentesGenerados()));
             }
             case "2" -> menuReglas(scanner, reglas);
+            case "3" -> {
+                MonitoreoService.ProcessingResult result = monitoreo.procesarLecturas();
+                ConsoleUtils.printSuccess(String.format(
+                        "Alertas nuevas: %d. Incidentes nuevos: %d. Activas: %d. Abiertos: %d.",
+                        result.alertasGeneradas(), result.incidentesGenerados(),
+                        monitoreo.alertasActivas().size(), monitoreo.incidentesActivos().size()));
+            }
+            case "4" -> imprimirResultados("ALERTAS ACTIVAS", monitoreo.alertasActivas());
+            case "5" -> gestionarIncidentes(scanner, monitoreo);
+            case "6" -> menuConsultasMonitoreo(scanner, monitoreo);
+            case "7" -> {
+                monitoreo.limpiarDatosDebug();
+                ConsoleUtils.printSuccess(
+                        "DEBUG: se limpiaron lecturas, alertas e incidentes. "
+                                + "Las reglas, contenedores y sensores no fueron modificados.");
+            }
             case "0" -> { }
             default -> ConsoleUtils.printError("Opcion no valida.");
         }
     }
+
+    private void imprimirResultados(String titulo, List<org.bson.Document> resultados) {
+        ConsoleUtils.printHeader(titulo);
+        if (resultados.isEmpty()) {
+            System.out.println("No hay registros activos.");
+            return;
+        }
+        resultados.forEach(System.out::println);
+        System.out.println("Total: " + resultados.size());
+    }
+
+    private void gestionarIncidentes(Scanner scanner, MonitoreoService monitoreo) {
+        List<org.bson.Document> incidentes = monitoreo.incidentesActivos();
+        imprimirResultados("INCIDENTES ABIERTOS", incidentes);
+        if (incidentes.isEmpty()) {
+            return;
+        }
+        String id = read(scanner, "ID de incidente a actualizar: ");
+        String estado = chooseValue(scanner, "Nuevo estado",
+                List.of("ABIERTO", "EN_TRATAMIENTO", "RESUELTO", "CERRADO"), "ABIERTO");
+        monitoreo.cambiarEstadoIncidente(id, estado);
+        ConsoleUtils.printSuccess("Estado del incidente actualizado correctamente.");
+    }
+
+    private void menuConsultasMonitoreo(Scanner scanner, MonitoreoService monitoreo) {
+            List<ContenedorAggregate> disponibles = new AbmContenedoresService(
+                    new com.uade.tpo.repository.jdbc.JdbcContenedorRepository()).listar();
+            if (disponibles.isEmpty()) {
+                System.out.println("No hay contenedores registrados.");
+                return;
+            }
+            disponibles.forEach(item -> System.out.println(item.contenedor().idContenedor()
+                    + " | " + item.contenedor().estado()));
+            String id = read(scanner, "ID contenedor: ");
+            monitoreo.contenedor(id);
+            boolean volver = false;
+            while (!volver) {
+                System.out.println(" [1] Sensores y estados\n [2] Lecturas históricas\n" +
+                        " [3] Alertas\n [4] Incidentes\n [5] Posiciones GPS\n [0] Volver");
+                switch (read(scanner, "Seleccione una opcion: ")) {
+                    case "1" -> monitoreo.contenedor(id).sensores()
+                            .forEach(sensor -> System.out.println(sensor.idSensor() + " | "
+                                    + sensor.tipo() + " | " + sensor.estadoActual()));
+                    case "2" -> monitoreo.lecturas(id).forEach(System.out::println);
+                    case "3" -> monitoreo.alertas(id).forEach(System.out::println);
+                    case "4" -> monitoreo.incidentes(id).forEach(System.out::println);
+                    case "5" -> monitoreo.posicionesGps(id).forEach(lectura ->
+                            System.out.println(lectura.getDate("fecha_y_hora") + " | "
+                                    + lectura.get("posicion_gps")));
+                    case "0" -> volver = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+                if (!volver) {
+                    System.out.println();
+                }
+            }
+        }
 
     private void menuReglas(Scanner scanner, AbmReglasMonitoreoService service) {
         switch (crudOption(scanner, "REGLAS DE MONITOREO")) {
@@ -182,7 +263,7 @@ public class MenuPrincipal {
         String estado = chooseValue(scanner, "Estado", List.of("ACTIVO", "INACTIVO"),
                 old == null ? "ACTIVO" : old.estado());
         LocalDateTime desde = readDateTime(scanner, "Vigencia desde (AAAA-MM-DD): ",
-                old == null ? LocalDateTime.now() : old.fechaVigenciaDesde());
+                old == null ? LocalDateTime.now(ZoneOffset.UTC) : old.fechaVigenciaDesde());
         LocalDateTime hasta = readDateTime(scanner, "Vigencia hasta (AAAA-MM-DD, vacío = sin límite): ",
                 old == null ? null : old.fechaVigenciaHasta());
         return new ReglaMonitoreo(id, tipo, variable, operador, umbral, unidad, severidad, estado, desde, hasta);

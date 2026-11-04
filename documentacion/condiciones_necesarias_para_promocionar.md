@@ -116,6 +116,7 @@ falla la facturación o una cuenta corriente, el envío tampoco se confirma.
    - Asociarlo con sensor, contenedor, envío, cliente, país y coordenadas.
    - Evitar duplicar incidentes abiertos para la misma condición.
    - Permitir estados `ABIERTO`, `EN_TRATAMIENTO`, `RESUELTO` y `CERRADO`.
+   - Listar incidentes abiertos y actualizar su estado desde la terminal.
 
 6. **Implementar las consultas operativas**
    - Seleccionar primero un contenedor.

@@ -13,7 +13,7 @@ El proyecto utiliza:
 - Maven Wrapper.
 - JUnit 5.
 - Docker para las bases de datos.
-- Última actualización de este contexto: 2026-11-03.
+- Última actualización de este contexto: 2026-11-04.
 
 ## Documentación principal
 
@@ -494,31 +494,63 @@ Get-Content .\scripts\seed-envio-prueba-neo4j.cypher -Raw |
   docker compose exec -T neo4j cypher-shell -u <usuario-neo4j> -p <password-neo4j>
 ```
 
+## Estado final del módulo Monitoreo, IoT y Seguimiento
+
+Durante esta etapa se implementó y validó:
+
+1. Estados canónicos de sensores: `ACTIVO`, `INACTIVO`, `ALERTA` y `ERROR`.
+2. Validación de al menos un sensor GPS por contenedor.
+3. Simulación desde terminal de una cantidad configurable de rondas para los
+   sensores activos de contenedores activos.
+4. Persistencia de lecturas en MongoDB, con temperatura, humedad, vibración,
+   batería y posición GeoJSON `Point`.
+5. ABM de reglas en PostgreSQL, incluyendo operadores, severidad, estado y
+   vigencia.
+6. Reglas de prueba idempotentes en `init-postgres.sql` y migración para bases
+   existentes mediante `scripts/migrate-reglas-prueba.ps1`.
+7. Evaluación de lecturas contra reglas activas y vigentes.
+8. Alertas idempotentes y generación de incidentes para severidad `ALTA` o
+   `CRITICA`.
+9. Listado global de alertas activas.
+10. Gestión de incidentes abiertos con estados `ABIERTO`,
+    `EN_TRATAMIENTO`, `RESUELTO` y `CERRADO`.
+11. Consultas jerárquicas por contenedor: sensores, lecturas, alertas,
+    incidentes y posiciones GPS.
+12. Resolución temporal de `id_envio` para cada lectura mediante la relación
+    histórica `envio_contenedor`, sin duplicar cliente, país o ruta en MongoDB.
+13. Opción explícitamente marcada como `DEBUG` para limpiar lecturas, alertas e
+    incidentes, sin modificar reglas, contenedores ni sensores.
+14. Unificación de fechas de simulación y reglas en UTC para evitar errores de
+    vigencia.
+
+El flujo de datos queda:
+
+```text
+lectura MongoDB
+  -> id_contenedor / id_sensor / id_envio
+      -> PostgreSQL: envio_contenedor
+          -> envio: cliente, países, fechas y tramos
+              -> cliente, operador y proveedor
+```
+
+Esto deja preparada la base para consultas cross-db complejas sin duplicar toda
+la información relacional en MongoDB. La implementación de reportes, analítica
+agregada y predicciones queda deliberadamente postergada.
+
 ## Pendientes o posibles mejoras
 
-1. Revisar si conviene eliminar los alias duplicados `DRY/SECO` y `TEMP/TEMPERATURA` para dejar un único valor canónico.
-2. Aplicar catálogos cerrados también a tipos de alerta, eventos, monedas, tipos de cuenta y estados de alerta si esos módulos se implementan.
-3. Implementar el plan de acción documentado para Monitoreo, IoT y
-   Seguimiento, comenzando por el ABM de reglas de monitoreo.
-4. Completar sesiones activas.
-5. Implementar historial de estados de envíos.
-6. Implementar telemetría MongoDB y el simulador de lecturas desde la
-   terminal. Esta primera versión genera una cantidad configurable de rondas
-   para todos los sensores activos y crea algunas alertas simuladas de
-   temperatura para probar el flujo.
-7. Implementar reglas de monitoreo, evaluación de umbrales y reemplazar las
-   alertas simuladas por alertas derivadas de reglas configurables.
-
-El ABM de reglas de monitoreo ya está disponible desde `Monitoreo e IoT`. Las
-reglas se persisten en PostgreSQL y soportan alta, listado, modificación y
-desactivación lógica, con validación de operador, severidad, estado y vigencia.
-8. Implementar reportes y predicciones.
-9. Implementar mensajería con clientes, proveedores y operadores.
-10. Agregar validación de disponibilidad de contenedores para impedir asignar un
+1. Implementar Analítica, Reportes y Predicciones. Deberá combinar MongoDB con
+   PostgreSQL para obtener métricas por cliente, país, estado, envío, ruta,
+   sensor y contenedor.
+2. Completar mensajería con clientes, proveedores y operadores.
+3. Completar sesiones activas e historial de estados de envíos.
+4. Agregar validación de disponibilidad de contenedores para impedir asignar un
    contenedor a dos envíos activos.
-11. Agregar pruebas específicas para los catálogos y las opciones de la
-   terminal.
-12. Verificar y ampliar las proyecciones Neo4j cuando cambien relaciones.
+5. Agregar pruebas específicas para reglas, alertas, idempotencia, incidentes,
+   cambio de estados, resolución temporal de envíos y GPS.
+6. Agregar catálogos cerrados para estados y tipos documentales que todavía no
+   estén normalizados.
+7. Verificar y ampliar las proyecciones Neo4j cuando cambien relaciones.
 
 ## Instrucción para continuar
 

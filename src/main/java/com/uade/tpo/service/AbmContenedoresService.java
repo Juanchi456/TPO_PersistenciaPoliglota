@@ -11,6 +11,8 @@ import com.uade.tpo.repository.Neo4jContainerProjectionRepository;
 import com.uade.tpo.repository.neo4j.Neo4jContainerProjectionRepositoryImpl;
 
 import java.util.List;
+import java.time.LocalDateTime;
+import java.util.Optional;
 
 public class AbmContenedoresService {
     private final ContenedorRepository containers;
@@ -58,6 +60,10 @@ public class AbmContenedoresService {
     public ContenedorAggregate buscar(String id) {
         return containers.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Contenedor inexistente: " + id));
+    }
+
+    public Optional<String> envioId(String idContenedor, LocalDateTime fecha) {
+        return containers.findEnvioId(idContenedor, fecha);
     }
 
     public void baja(String id) {

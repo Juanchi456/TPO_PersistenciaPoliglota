@@ -250,6 +250,31 @@ El ABM de reglas de monitoreo está disponible desde
 listar, modificar y desactivar reglas con tipo de sensor, variable, operador,
 umbral, unidad, severidad y vigencia.
 
+La simulación evalúa las lecturas contra las reglas activas y vigentes. Las
+lecturas que superan un umbral generan alertas idempotentes en MongoDB; las
+alertas de severidad `ALTA` o `CRITICA` generan un incidente abierto. Las
+consultas operativas se realizan desde `Monitoreo e IoT`: las opciones de
+listado de alertas activas e incidentes activos muestran todos los registros
+globales, mientras que `Consultas por contenedor` permite seleccionar primero
+el contenedor y luego sensores, lecturas, alertas, incidentes o posiciones
+GPS. La opción de procesar puede informar cero registros nuevos cuando las
+lecturas ya fueron evaluadas; el procesamiento es idempotente y no duplica
+alertas ni incidentes existentes.
+
+La opción `Gestionar incidentes abiertos` lista los incidentes en estado
+`ABIERTO` y permite cambiar su estado a `ABIERTO`, `EN_TRATAMIENTO`, `RESUELTO`
+o `CERRADO`.
+
+La opción `[7] DEBUG: Limpiar lecturas, alertas e incidentes` elimina los datos
+de prueba de las colecciones `LecturasIoT`, `Alertas` e `Incidentes` de
+MongoDB. Es exclusivamente para depuración y no modifica reglas, contenedores
+ni sensores.
+
+El esquema de PostgreSQL carga automáticamente reglas de prueba idempotentes de
+temperatura y humedad con umbrales compatibles con la simulación. Para una
+instalación existente se pueden cargar con
+`.\scripts\migrate-reglas-prueba.ps1`.
+
 ### Pruebas automatizadas
 
 Los usuarios solo pueden tener uno de estos roles:

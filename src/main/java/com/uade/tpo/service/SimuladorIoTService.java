@@ -20,14 +20,17 @@ import java.util.UUID;
 public class SimuladorIoTService {
     private final AbmContenedoresService contenedores;
     private final MongoDatabase database;
+    private final MonitoreoService monitoreo;
 
-    public SimuladorIoTService(AbmContenedoresService contenedores) {
-        this(contenedores, DatabaseConnectionManager.getInstance().getMongoDatabase());
+    public SimuladorIoTService(AbmContenedoresService contenedores, MonitoreoService monitoreo) {
+        this(contenedores, DatabaseConnectionManager.getInstance().getMongoDatabase(), monitoreo);
     }
 
-    SimuladorIoTService(AbmContenedoresService contenedores, MongoDatabase database) {
+    SimuladorIoTService(AbmContenedoresService contenedores, MongoDatabase database,
+                        MonitoreoService monitoreo) {
         this.contenedores = contenedores;
         this.database = database;
+        this.monitoreo = monitoreo;
     }
 
     public SimulationResult generar(int cantidadRondas) {
@@ -36,10 +39,8 @@ public class SimuladorIoTService {
         }
 
         List<Document> lecturas = new ArrayList<>();
-        List<Document> alertas = new ArrayList<>();
         int sensoresActivos = 0;
-        int anomalias = 0;
-        LocalDateTime base = LocalDateTime.now().withNano(0);
+        LocalDateTime base = LocalDateTime.now(ZoneOffset.UTC).withNano(0);
 
         for (ContenedorAggregate aggregate : contenedores.listar()) {
             if (!"ACTIVO".equalsIgnoreCase(aggregate.contenedor().estado())) {
@@ -52,12 +53,11 @@ public class SimuladorIoTService {
                 sensoresActivos++;
                 for (int ronda = 1; ronda <= cantidadRondas; ronda++) {
                     boolean anomalia = ronda % 3 == 0;
-                    Document lectura = crearLectura(aggregate, sensor, base.plusMinutes(ronda), ronda, anomalia);
+                    LocalDateTime fecha = base.plusMinutes(ronda);
+                    String idEnvio = contenedores.envioId(
+                            aggregate.contenedor().idContenedor(), fecha).orElse(null);
+                    Document lectura = crearLectura(aggregate, sensor, fecha, ronda, anomalia, idEnvio);
                     lecturas.add(lectura);
-                    if (anomalia) {
-                        anomalias++;
-                        alertas.add(crearAlerta(aggregate, sensor, lectura));
-                    }
                 }
             }
         }
@@ -66,14 +66,13 @@ public class SimuladorIoTService {
             MongoCollection<Document> collection = database.getCollection("LecturasIoT");
             collection.insertMany(lecturas);
         }
-        if (!alertas.isEmpty()) {
-            database.getCollection("Alertas").insertMany(alertas);
-        }
-        return new SimulationResult(lecturas.size(), sensoresActivos, anomalias, alertas.size());
+        MonitoreoService.ProcessingResult processing = monitoreo.procesarLecturas();
+        return new SimulationResult(lecturas.size(), sensoresActivos,
+                processing.alertasGeneradas(), processing.incidentesGenerados());
     }
 
     private Document crearLectura(ContenedorAggregate aggregate, Sensor sensor,
-                                  LocalDateTime fecha, int ronda, boolean anomalia) {
+                                  LocalDateTime fecha, int ronda, boolean anomalia, String idEnvio) {
         double temperatura = anomalia ? 12.0 : 4.0 + ronda;
         double humedad = anomalia ? 95.0 : 55.0 + ronda;
         double vibracion = anomalia ? 8.0 : 1.0;
@@ -92,6 +91,7 @@ public class SimuladorIoTService {
                 .append("fecha_y_hora", Date.from(fecha.toInstant(ZoneOffset.UTC)))
                 .append("id_sensor", sensor.idSensor())
                 .append("id_contenedor", aggregate.contenedor().idContenedor())
+                .append("id_envio", idEnvio)
                 .append("tipo_sensor", sensor.tipo())
                 .append("temperatura", temperatura)
                 .append("humedad", humedad)
@@ -102,23 +102,7 @@ public class SimuladorIoTService {
                 .append("calidad", anomalia ? "FUERA_DE_RANGO_POTENCIAL" : "VALIDA");
     }
 
-    private Document crearAlerta(ContenedorAggregate aggregate, Sensor sensor, Document lectura) {
-        return new Document("id_alerta", "ALERTA-" + UUID.randomUUID())
-                .append("id_lectura", lectura.getString("id_lectura"))
-                .append("id_sensor", sensor.idSensor())
-                .append("id_contenedor", aggregate.contenedor().idContenedor())
-                .append("tipo", "TEMPERATURA_FUERA_DE_RANGO")
-                .append("variable", "temperatura")
-                .append("valor_observado", lectura.getDouble("temperatura"))
-                .append("umbral", 8.0)
-                .append("operador", ">")
-                .append("unidad", "C")
-                .append("severidad", "ALTA")
-                .append("estado", "ACTIVA")
-                .append("fecha", lectura.getDate("fecha_y_hora"));
-    }
-
     public record SimulationResult(int lecturasGeneradas, int sensoresActivos,
-                                   int lecturasAnomalas, int alertasGeneradas) {
+                                   int alertasGeneradas, int incidentesGenerados) {
     }
 }
