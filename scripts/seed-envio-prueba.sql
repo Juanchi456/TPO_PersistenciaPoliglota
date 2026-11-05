@@ -65,8 +65,8 @@ INSERT INTO envio (id_envio, id_cliente, codigo_seguimiento, fecha_creacion,
                    peso, volumen, costo_total, fecha_ultima_actualizacion)
 VALUES
     ('TEST-ENV-001', 9001, 'TEST-TRACK-001', DATE '2026-11-01', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-12 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'PREPARANDO', 'ALTA', 100.000, 10.000, 1500.00, TIMESTAMP '2026-11-01 00:00:00'),
-    ('TEST-ENV-002', 9002, 'TEST-TRACK-002', DATE '2026-11-02', TIMESTAMP '2026-11-04 00:00:00', TIMESTAMP '2026-11-14 00:00:00', 'Cordoba', 'Argentina', 'Lisboa', 'Portugal', 'EN_TRANSITO', 'MEDIA', 250.000, 20.000, 2200.00, TIMESTAMP '2026-11-02 00:00:00'),
-    ('TEST-ENV-003', 9003, 'TEST-TRACK-003', DATE '2026-11-03', TIMESTAMP '2026-11-05 00:00:00', TIMESTAMP '2026-11-16 00:00:00', 'Rosario', 'Argentina', 'Paris', 'Francia', 'PENDIENTE', 'BAJA', 80.000, 8.000, 1100.00, TIMESTAMP '2026-11-03 00:00:00');
+    ('TEST-ENV-002', 9002, 'TEST-TRACK-002', DATE '2026-11-02', TIMESTAMP '2026-11-04 00:00:00', TIMESTAMP '2026-11-14 00:00:00', 'Cordoba', 'Argentina', 'Lisboa', 'Portugal', 'EN_TRANSITO', 'NORMAL', 250.000, 20.000, 2200.00, TIMESTAMP '2026-11-02 00:00:00'),
+    ('TEST-ENV-003', 9003, 'TEST-TRACK-003', DATE '2026-11-03', TIMESTAMP '2026-11-05 00:00:00', TIMESTAMP '2026-11-16 00:00:00', 'Rosario', 'Argentina', 'Paris', 'Francia', 'PENDIENTE', 'NORMAL', 80.000, 8.000, 1100.00, TIMESTAMP '2026-11-03 00:00:00');
 
 INSERT INTO envio_contenedor (id_envio, id_contenedor, fecha_asignacion)
 VALUES
@@ -95,18 +95,6 @@ VALUES
     (NULL, 9102, 'OPERADOR_LOGISTICO', 'ARS', 1700.00, CURRENT_TIMESTAMP),
     (NULL, 9104, 'OPERADOR_LOGISTICO', 'ARS', 2100.00, CURRENT_TIMESTAMP)
 ON CONFLICT DO NOTHING;
-
-UPDATE cuenta_corriente SET saldo = CASE id_tercero
-    WHEN 9001 THEN 1500.00
-    WHEN 9002 THEN 2200.00
-    WHEN 9003 THEN 1100.00
-    WHEN 9101 THEN 1500.00
-    WHEN 9102 THEN 1700.00
-    WHEN 9103 THEN 2100.00
-    WHEN 9104 THEN 2100.00
-    ELSE saldo
-END, fecha_actualizacion = CURRENT_TIMESTAMP
-WHERE id_tercero IN (9001, 9002, 9003, 9101, 9102, 9103, 9104);
 
 INSERT INTO factura (id_cliente, id_tercero, tipo_factura, periodo, id_envio, fecha_emision, importe_total, estado)
 VALUES
@@ -153,5 +141,19 @@ WHERE cc.id_tercero = 9101 AND cc.tipo_cuenta = 'PROVEEDOR'
       WHERE mc.id_cuenta = cc.id_cuenta AND mc.tipo = 'CREDITO'
         AND mc.concepto = 'Pago de prueba a proveedor 9101'
   );
+
+-- El saldo de cada cuenta de prueba se deriva de todos sus movimientos
+-- (débitos menos créditos), por lo que no depende del orden en que se carguen
+-- este seed y seed-analitica.sql.
+UPDATE cuenta_corriente cc
+SET saldo = COALESCE(movimientos.total, 0), fecha_actualizacion = CURRENT_TIMESTAMP
+FROM cuenta_corriente base
+LEFT JOIN (
+    SELECT id_cuenta, SUM(CASE WHEN tipo = 'DEBITO' THEN importe ELSE -importe END) AS total
+    FROM movimiento_cuenta
+    GROUP BY id_cuenta
+) movimientos ON movimientos.id_cuenta = base.id_cuenta
+WHERE base.id_cuenta = cc.id_cuenta
+  AND COALESCE(cc.id_tercero, cc.id_cliente) IN (9001, 9002, 9003, 9101, 9102, 9103, 9104);
 
 COMMIT;

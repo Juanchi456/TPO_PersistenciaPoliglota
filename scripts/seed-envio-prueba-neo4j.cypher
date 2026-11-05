@@ -50,11 +50,11 @@ UNWIND [
    contenedor: 'TEST-CONT-001'},
   {envio: 'TEST-ENV-002', cliente: 9002, tracking: 'TEST-TRACK-002', creado: '2026-11-02',
    origen: 'Cordoba', origenPais: 'Argentina', destino: 'Lisboa', destinoPais: 'Portugal',
-   estado: 'EN_TRANSITO', prioridad: 'MEDIA', peso: 250.0, volumen: 20.0, costo: 2200.0,
+   estado: 'EN_TRANSITO', prioridad: 'NORMAL', peso: 250.0, volumen: 20.0, costo: 2200.0,
    contenedor: 'TEST-CONT-002'},
   {envio: 'TEST-ENV-003', cliente: 9003, tracking: 'TEST-TRACK-003', creado: '2026-11-03',
    origen: 'Rosario', origenPais: 'Argentina', destino: 'Paris', destinoPais: 'Francia',
-   estado: 'PENDIENTE', prioridad: 'BAJA', peso: 80.0, volumen: 8.0, costo: 1100.0,
+   estado: 'PENDIENTE', prioridad: 'NORMAL', peso: 80.0, volumen: 8.0, costo: 1100.0,
    contenedor: 'TEST-CONT-003'}
 ] AS dato
 MERGE (e:Envio {id_envio: dato.envio})

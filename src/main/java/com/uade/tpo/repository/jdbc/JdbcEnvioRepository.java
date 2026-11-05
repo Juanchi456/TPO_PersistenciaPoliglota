@@ -90,6 +90,7 @@ public class JdbcEnvioRepository implements EnvioRepository {
                 }
                 }
                 upsertChildren(connection, aggregate);
+                cerrarAsignacionesSiTerminado(connection, e.idEnvio());
                 if (!update) {
                     finanzas.registrarGeneracion(connection, aggregate);
                 }
@@ -137,14 +138,41 @@ public class JdbcEnvioRepository implements EnvioRepository {
 
     @Override
     public void delete(String idEnvio) {
-        try (Connection connection = connections.getPostgresConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     "UPDATE envio SET estado='CANCELADO', fecha_ultima_actualizacion=CURRENT_TIMESTAMP WHERE id_envio=?")) {
-            statement.setString(1, idEnvio);
-            if (statement.executeUpdate() == 0) throw new RepositoryException("Envío inexistente: " + idEnvio);
+        try (Connection connection = connections.getPostgresConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE envio SET estado='CANCELADO', fecha_ultima_actualizacion=LOCALTIMESTAMP WHERE id_envio=?")) {
+                statement.setString(1, idEnvio);
+                if (statement.executeUpdate() == 0) throw new RepositoryException("Envío inexistente: " + idEnvio);
+                cerrarAsignacionesSiTerminado(connection, idEnvio);
+                connection.commit();
+            } catch (SQLException | RuntimeException ex) {
+                connection.rollback();
+                throw ex;
+            }
         } catch (SQLException ex) {
             throw new RepositoryException("No se pudo cancelar el envío " + idEnvio, ex);
         }
+    }
+
+    /**
+     * Cuando el envío queda ENTREGADO o CANCELADO, libera sus contenedores
+     * cerrando la asignación. La fecha de cierre es la entrega real (si existe)
+     * o la última actualización del envío, nunca anterior a la asignación.
+     */
+    private static void cerrarAsignacionesSiTerminado(Connection c, String idEnvio) throws SQLException {
+        execute(c, """
+                UPDATE envio_contenedor ec
+                SET fecha_desasignacion = GREATEST(
+                        ec.fecha_asignacion,
+                        COALESCE(CASE WHEN e.estado = 'ENTREGADO' THEN e.fecha_entrega_real END,
+                                 e.fecha_ultima_actualizacion))
+                FROM envio e
+                WHERE e.id_envio = ec.id_envio
+                  AND ec.id_envio = ?
+                  AND e.estado IN ('ENTREGADO', 'CANCELADO')
+                  AND ec.fecha_desasignacion IS NULL
+                """, idEnvio);
     }
 
     private static void bindEnvio(PreparedStatement s, Envio e) throws SQLException {
@@ -205,10 +233,11 @@ public class JdbcEnvioRepository implements EnvioRepository {
         List<ContenedorSensor> sensorAssignments = new ArrayList<>();
         List<Tramo> segments = new ArrayList<>();
         try (PreparedStatement s = c.prepareStatement("""
-                SELECT c.* FROM contenedor c JOIN envio_contenedor ec ON ec.id_contenedor=c.id_contenedor
-                WHERE ec.id_envio=? AND ec.fecha_desasignacion IS NULL
+                SELECT DISTINCT c.* FROM contenedor c JOIN envio_contenedor ec ON ec.id_contenedor=c.id_contenedor
+                WHERE ec.id_envio=? AND (ec.fecha_desasignacion IS NULL OR ? IN ('ENTREGADO', 'CANCELADO'))
                 """)) {
             s.setString(1, e.idEnvio());
+            s.setString(2, e.estado());
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) containers.add(mapContainer(r));
             }

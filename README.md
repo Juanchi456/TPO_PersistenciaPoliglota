@@ -128,23 +128,32 @@ Para actualizar específicamente el modelo del cierre mensual de proveedores:
 .\scripts\migrate-finanzas-cierre-proveedores.ps1
 ```
 
+Para preparar el modelo de Analítica, Reportes y Predicciones (particiones
+2027 de facturas y pagos, columnas de facturación en `solicitud_reporte`,
+prioridades fuera de catálogo, cierre de asignaciones de contenedores de
+envíos terminados y reparación de terceros de clientes):
+
+```powershell
+.\scripts\migrate-analitica.ps1
+```
+
+En Neo4j, `scripts/init-neo4j.cypher` ya no crea un grafo de demostración y
+elimina el que crearon versiones anteriores; el servicio `neo4j-init` lo
+aplica en cada `docker compose up`.
+
 ### Datos de prueba para generar un envío
 
 Para cargar un cliente, un proveedor, un operador, un contenedor refrigerado y
-un sensor de temperatura, ejecutar desde PowerShell:
+un sensor de temperatura en PostgreSQL y proyectarlos en Neo4j, ejecutar desde
+PowerShell:
 
 ```powershell
-Get-Content .\scripts\seed-envio-prueba.sql -Raw |
-  docker compose exec -T postgres psql -U $env:POSTGRES_USER -d $env:POSTGRES_DB
+.\scripts\seed-envio-prueba.ps1
 ```
 
-Si las variables no están definidas en la sesión, utilizar los valores
-configurados en `.env`:
-
-```powershell
-Get-Content .\scripts\seed-envio-prueba.sql -Raw |
-  docker compose exec -T postgres psql -U <usuario> -d <base>
-```
+El script usa las credenciales de los contenedores y copia los archivos con
+`docker cp`: canalizar `Get-Content` hacia `docker exec` en Windows PowerShell
+5.1 recodifica el texto y corrompe acentos y eñes (por ejemplo, `España`).
 
 El script es idempotente y carga tres envíos completos con sus efectos
 financieros. Utiliza estos datos:
@@ -161,17 +170,34 @@ financieros. Utiliza estos datos:
 Además, crea seis tramos, tres facturas, detalles de factura, cuentas
 corrientes, débitos por envío/tramo y un pago de prueba con su crédito.
 
-Para proyectar los mismos datos en Neo4j, ejecutar después del seed de
-PostgreSQL:
-
-```powershell
-Get-Content .\scripts\seed-envio-prueba-neo4j.cypher -Raw |
-  docker compose exec -T neo4j cypher-shell -u <usuario-neo4j> -p <password-neo4j>
-```
+La proyección en Neo4j (`seed-envio-prueba-neo4j.cypher`) se ejecuta en el
+mismo script, después del seed de PostgreSQL.
 
 La proyección es idempotente y crea los clientes, terceros, contenedores,
 sensores, envíos, tramos y relaciones `SOLICITA`, `USA`, `TIENE_SENSOR`,
 `TIENE_TRAMO`, `REALIZADO_POR` y `PROVISTO_POR`.
+
+### Datos históricos para Analítica, Reportes y Predicciones
+
+```powershell
+.\scripts\seed-analitica.ps1
+```
+
+Carga en los tres motores, uno tras otro, 24 envíos `TEST-HIST-001` a
+`TEST-HIST-024` (enero a noviembre de 2026): 20 entregados con fechas reales,
+2 en tránsito, 1 demorado y 1 cancelado. Incluye 45 tramos con los cuatro
+medios de transporte, el cliente `9004`, los proveedores `9105` y `9107`, el
+operador `9106`, cinco contenedores `TEST-HIST-CONT-*` con sensores de
+temperatura/humedad y GPS, facturas y movimientos de cuenta corriente.
+En MongoDB genera 1404 lecturas cada 12 horas con posiciones interpoladas
+entre origen y destino, 9 alertas y 11 incidentes.
+
+Patrones deliberados: el cliente `9002` siempre se atrasa hacia Portugal, la
+ruta Rosario → Santos concentra atrasos e incidentes, Chile y Miami son
+puntuales, el operador `9104` (tramos marítimos) acumula las demoras y hay un
+pico leve de temperatura (7,5 °C) que no supera la regla pero es una anomalía
+estadística. Es idempotente y puede ejecutarse antes o después de
+`seed-envio-prueba.ps1`: los saldos se recalculan a partir de los movimientos.
 
 Luego, en `ABM > Envios`, seleccionar alta y completar, por ejemplo:
 

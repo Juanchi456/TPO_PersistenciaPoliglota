@@ -54,6 +54,15 @@ class AbmEnviosIntegrationTest {
                 s.setString(1, ID);
                 s.executeUpdate();
             }
+            for (String sql : java.util.List.of(
+                    "DELETE FROM movimiento_cuenta WHERE id_envio=?",
+                    "DELETE FROM factura_detalle WHERE id_envio=?",
+                    "DELETE FROM factura WHERE id_envio=?")) {
+                try (PreparedStatement s = c.prepareStatement(sql)) {
+                    s.setString(1, ID);
+                    s.executeUpdate();
+                }
+            }
             try (PreparedStatement s = c.prepareStatement("DELETE FROM envio WHERE id_envio=?")) {
                 s.setString(1, ID);
                 s.executeUpdate();
@@ -70,6 +79,8 @@ class AbmEnviosIntegrationTest {
             throw new IllegalStateException("No se pudo limpiar la prueba de envíos", e);
         } finally {
             try (Session session = DatabaseConnectionManager.getInstance().getNeo4jDriver().session()) {
+                session.run("MATCH (t:Tramo {id_envio:$id}) DETACH DELETE t",
+                        Map.of("id", ID)).consume();
                 session.run("MATCH (e:Envio {id_envio:$id}) DETACH DELETE e",
                         Map.of("id", ID)).consume();
                 session.run("MATCH (c:Contenedor {id_contenedor:$id}) DETACH DELETE c",
@@ -89,7 +100,7 @@ class AbmEnviosIntegrationTest {
         String segmentId = ID + "-TRAMO";
         containers.alta(new ContenedorAggregate(
                 new Contenedor(containerId, "INT" + ID.substring(ID.length() - 10), "DRY", "20T", "ACTIVO"),
-                java.util.List.of(new Sensor(sensorId, ID + "-SER", "TEMP", "Acme", "T1",
+                java.util.List.of(new Sensor(sensorId, ID + "-SER", "GPS", "Acme", "G1",
                         now, null, "ACTIVO", 90.0)),
                 java.util.List.of(new ContenedorSensor(containerId, sensorId, now, null, null))));
         EnvioAggregate aggregate = new EnvioAggregate(
@@ -111,6 +122,9 @@ class AbmEnviosIntegrationTest {
         service.baja(ID);
         assertEquals("CANCELADO", postgresString("SELECT estado FROM envio WHERE id_envio=?", ID));
         assertEquals(0, neo4jCount("MATCH (e:Envio {id_envio:$id}) WHERE e.estado <> 'CANCELADO' RETURN count(e)", ID));
+        assertEquals(0, postgresCount(
+                "SELECT count(*) FROM envio_contenedor WHERE id_envio=? AND fecha_desasignacion IS NULL", ID));
+        assertEquals(1, service.buscar(ID).contenedores().size());
     }
 
     private static long postgresCount(String sql, String value) {

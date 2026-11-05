@@ -410,6 +410,19 @@ Después de actualizar el modelo de cierres, ejecutar también:
 .\scripts\migrate-finanzas-cierre-proveedores.ps1
 ```
 
+Para preparar el modelo de Analítica, Reportes y Predicciones (particiones
+2027 de facturas y pagos, columnas de facturación en `solicitud_reporte`,
+prioridades fuera de catálogo, cierre de asignaciones de contenedores de
+envíos terminados y reparación de terceros de clientes):
+
+```powershell
+.\scripts\migrate-analitica.ps1
+```
+
+En Neo4j, `scripts/init-neo4j.cypher` ya no crea un grafo de demostración y
+elimina el que crearon versiones anteriores; el servicio `neo4j-init` lo
+aplica en cada `docker compose up`.
+
 ## Pruebas existentes
 
 Pruebas unitarias de maestros:
@@ -485,14 +498,23 @@ La proyección equivalente para Neo4j se encuentra en:
 scripts/seed-envio-prueba-neo4j.cypher
 ```
 
-Debe ejecutarse después del seed de PostgreSQL. Es idempotente para los datos
-de prueba, elimina previamente los envíos y tramos `TEST-*` de Neo4j y vuelve
-a crear los nodos y relaciones operativas. La ejecución manual documentada es:
+Es idempotente para los datos de prueba, elimina previamente los envíos y
+tramos `TEST-*` de Neo4j y vuelve a crear los nodos y relaciones operativas.
+Ambos seeds se cargan con:
 
 ```powershell
-Get-Content .\scripts\seed-envio-prueba-neo4j.cypher -Raw |
-  docker compose exec -T neo4j cypher-shell -u <usuario-neo4j> -p <password-neo4j>
+.\scripts\seed-envio-prueba.ps1
 ```
+
+Los datos históricos para analítica (`TEST-HIST-*`, 24 envíos en
+PostgreSQL, Neo4j y MongoDB) se cargan con:
+
+```powershell
+.\scripts\seed-analitica.ps1
+```
+
+Los scripts `.ps1` copian los archivos con `docker cp`, porque canalizar
+`Get-Content` hacia `docker exec` corrompía acentos y eñes.
 
 ## Estado final del módulo Monitoreo, IoT y Seguimiento
 
@@ -539,7 +561,8 @@ agregada y predicciones queda deliberadamente postergada.
 
 ## Pendientes o posibles mejoras
 
-1. Implementar Analítica, Reportes y Predicciones. Deberá combinar MongoDB con
+1. Implementar Analítica, Reportes y Predicciones según
+   `plan_analitica_reportes.md` (pasos 1 y 2 completados el 2026-11-04). Deberá combinar MongoDB con
    PostgreSQL para obtener métricas por cliente, país, estado, envío, ruta,
    sensor y contenedor.
 2. Completar mensajería con clientes, proveedores y operadores.

@@ -103,7 +103,7 @@ public class JdbcClienteRepository implements ClienteRepository {
                 bindClientFields(statement, cliente);
                 statement.setInt(8, cliente.getIdCliente());
                 if (statement.executeUpdate() == 0) throw new RepositoryException("Cliente inexistente: " + cliente.getIdCliente());
-                bindTercero(third, cliente);
+                bindClientFields(third, cliente);
                 third.setInt(8, cliente.getIdCliente());
                 third.executeUpdate();
             }
