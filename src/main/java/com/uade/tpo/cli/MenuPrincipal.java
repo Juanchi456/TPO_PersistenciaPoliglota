@@ -37,6 +37,23 @@ import com.uade.tpo.service.FinanzasService;
 import com.uade.tpo.service.SimuladorIoTService;
 import com.uade.tpo.service.AbmReglasMonitoreoService;
 import com.uade.tpo.service.MonitoreoService;
+import com.uade.tpo.service.AnaliticaService;
+import com.uade.tpo.service.ReportesService;
+import com.uade.tpo.model.dto.analitica.AgrupacionTiempo;
+import com.uade.tpo.model.dto.analitica.AnomaliaTemperatura;
+import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
+import com.uade.tpo.model.dto.analitica.DimensionIncidentes;
+import com.uade.tpo.model.dto.analitica.FiltroEnvios;
+import com.uade.tpo.model.dto.analitica.PromedioIncidentes;
+import com.uade.tpo.model.dto.analitica.RankingRutaIncidentes;
+import com.uade.tpo.model.dto.analitica.ReporteEnvioFila;
+import com.uade.tpo.model.dto.analitica.CostoTransporte;
+import com.uade.tpo.model.dto.analitica.CriterioVolumen;
+import com.uade.tpo.model.dto.analitica.GastoMensualCliente;
+import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
+import com.uade.tpo.model.dto.analitica.RankingClienteVolumen;
+import com.uade.tpo.model.dto.analitica.TiempoEnvioCliente;
+import com.uade.tpo.model.dto.analitica.TiempoPromedioEntrega;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -61,6 +78,8 @@ public class MenuPrincipal {
                     DatabaseConnectionManager.getInstance().getMongoDatabase(), reglas, contenedores);
             SimuladorIoTService simuladorIoT = new SimuladorIoTService(contenedores, monitoreo);
             FinanzasService finanzas = new FinanzasService();
+            AnaliticaService analitica = new AnaliticaService();
+            ReportesService reportes = new ReportesService();
             boolean salir = false;
             while (!salir) {
                 mostrarOpciones();
@@ -72,6 +91,7 @@ public class MenuPrincipal {
                         case "3" -> menuAbm(scanner, abm, envios, generarEnvios, contenedores);
                         case "4" -> menuFinanzas(scanner, finanzas);
                         case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas, monitoreo);
+                        case "6" -> menuAnalitica(scanner, analitica, reportes);
                         case "0" -> salir = true;
                         default -> ConsoleUtils.printError("Opcion no valida.");
                     }
@@ -83,6 +103,225 @@ public class MenuPrincipal {
         } finally {
             DatabaseConnectionManager.getInstance().close();
         }
+    }
+
+    private void menuAnalitica(Scanner scanner, AnaliticaService analitica, ReportesService reportes) {
+        boolean volver = false;
+        while (!volver) {
+            ConsoleUtils.printHeader("ANALITICA, REPORTES Y PREDICCIONES");
+            System.out.println(" ANALISIS\n"
+                    + " [1] Ranking de clientes por volumen transportado          (PostgreSQL)\n"
+                    + " [2] Ranking de rutas con mas incidentes                   (PostgreSQL + MongoDB)\n"
+                    + " [3] Deteccion de anomalias de temperatura                 (MongoDB + PostgreSQL)\n"
+                    + " REPORTES\n"
+                    + " [4] Envios por pais, estado, cliente, demoras e incidentes (PostgreSQL + MongoDB)\n"
+                    + " [5] Tiempos maximos y minimos de envio por cliente        (PostgreSQL)\n"
+                    + " [6] Tiempos promedio de entrega                           (PostgreSQL)\n"
+                    + " [7] Promedio de incidentes por pais / estado / cliente    (PostgreSQL + MongoDB)\n"
+                    + " [8] Costos por tipo de transporte                         (PostgreSQL)\n"
+                    + " [9] Gasto mensual por cliente                             (PostgreSQL)\n"
+                    + " [0] Volver");
+            try {
+                switch (read(scanner, "Seleccione una opcion: ")) {
+                    case "1" -> reporteRankingClientes(scanner, analitica);
+                    case "2" -> reporteRankingRutas(scanner, analitica);
+                    case "3" -> reporteAnomaliasTemperatura(scanner, analitica);
+                    case "4" -> reporteEnvios(scanner, reportes);
+                    case "5" -> reporteTiemposPorCliente(scanner, reportes);
+                    case "6" -> reporteTiemposPromedio(scanner, reportes);
+                    case "7" -> reportePromedioIncidentes(scanner, reportes);
+                    case "8" -> reporteCostosTransporte(scanner, reportes);
+                    case "9" -> reporteGastoMensual(scanner, reportes);
+                    case "0" -> volver = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+            }
+        }
+    }
+
+    private PeriodoConsulta readPeriodo(Scanner scanner, String referencia) {
+        System.out.println("Período por " + referencia + " (vacío = sin límite).");
+        LocalDate desde = readDate(scanner, "Desde (AAAA-MM-DD): ", null);
+        LocalDate hasta = readDate(scanner, "Hasta (AAAA-MM-DD): ", null);
+        return new PeriodoConsulta(desde, hasta);
+    }
+
+    private void reporteRankingClientes(Scanner scanner, AnaliticaService analitica) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de creación del envío");
+        CriterioVolumen criterio = CriterioVolumen.valueOf(
+                chooseValue(scanner, "Ordenar por", values(CriterioVolumen.values()), "PESO"));
+        int limite = readInt(scanner, "Cantidad de posiciones: ", "10");
+        List<RankingClienteVolumen> ranking = analitica.rankingClientesPorVolumen(periodo, criterio, limite);
+        ConsoleUtils.printSubHeader("RANKING DE CLIENTES POR " + criterio + " | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of("#", "Cliente", "Razón social", "Envíos", "Contenedores", "Peso (kg)", "Volumen (m3)"),
+                ranking.stream().map(r -> fila(String.valueOf(r.posicion()), String.valueOf(r.idCliente()),
+                        r.razonSocial(), String.valueOf(r.envios()), String.valueOf(r.contenedores()),
+                        texto(r.pesoTotal()), texto(r.volumenTotal()))).toList());
+    }
+
+    private void reporteTiemposPorCliente(Scanner scanner, ReportesService reportes) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de entrega real");
+        List<TiempoEnvioCliente> filas = reportes.tiemposPorCliente(periodo);
+        ConsoleUtils.printSubHeader("TIEMPOS DE ENVIO POR CLIENTE (días despacho -> entrega) | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of("Cliente", "Razón social", "Entregados", "Mínimo", "Máximo", "Promedio",
+                        "Más rápido", "Más lento"),
+                filas.stream().map(r -> fila(String.valueOf(r.idCliente()), r.razonSocial(),
+                        String.valueOf(r.entregados()), texto(r.minimoDias()), texto(r.maximoDias()),
+                        texto(r.promedioDias()), r.envioMasRapido(), r.envioMasLento())).toList());
+    }
+
+    private void reporteTiemposPromedio(Scanner scanner, ReportesService reportes) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de entrega real");
+        AgrupacionTiempo agrupacion = AgrupacionTiempo.valueOf(
+                chooseValue(scanner, "Agrupar por", values(AgrupacionTiempo.values()), "GLOBAL"));
+        List<TiempoPromedioEntrega> filas = reportes.tiemposPromedioEntrega(periodo, agrupacion);
+        ConsoleUtils.printSubHeader("TIEMPOS PROMEDIO DE ENTREGA POR " + agrupacion.etiqueta().toUpperCase()
+                + " | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of(agrupacion.etiqueta(), "Entregados", "Promedio (días)",
+                        "Demora prom. (días)", "Atrasados", "% atrasados"),
+                filas.stream().map(r -> fila(r.grupo(), String.valueOf(r.entregados()),
+                        texto(r.promedioDias()), texto(r.demoraPromedioDias()), String.valueOf(r.atrasados()),
+                        texto(r.porcentajeAtrasados()) + "%")).toList());
+    }
+
+    private void reporteCostosTransporte(Scanner scanner, ReportesService reportes) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de creación del envío");
+        List<CostoTransporte> filas = reportes.costosPorTipoTransporte(periodo);
+        ConsoleUtils.printSubHeader("COSTOS POR TIPO DE TRANSPORTE | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of("Medio", "Tramos", "Costo total", "% del total", "Promedio", "Mínimo", "Máximo"),
+                filas.stream().map(r -> fila(r.medioTransporte(), String.valueOf(r.tramos()),
+                        texto(r.costoTotal()), texto(r.porcentajeDelTotal()) + "%", texto(r.costoPromedio()),
+                        texto(r.costoMinimo()), texto(r.costoMaximo()))).toList());
+        BigDecimal total = filas.stream().map(CostoTransporte::costoTotal)
+                .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (!filas.isEmpty()) {
+            System.out.println("  Costo total de tramos: " + total.toPlainString());
+        }
+    }
+
+    private void reporteGastoMensual(Scanner scanner, ReportesService reportes) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de emisión de la factura");
+        Integer idCliente = readNullableInt(scanner, "ID cliente (vacío = todos): ", null);
+        List<GastoMensualCliente> filas = reportes.gastoMensualPorCliente(periodo, idCliente);
+        ConsoleUtils.printSubHeader("GASTO MENSUAL POR CLIENTE | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of("Cliente", "Razón social", "Período", "Facturas", "Total facturado"),
+                filas.stream().map(r -> fila(String.valueOf(r.idCliente()), r.razonSocial(), r.periodo(),
+                        String.valueOf(r.facturas()), texto(r.total()))).toList());
+        java.util.Map<Integer, BigDecimal> totales = new java.util.LinkedHashMap<>();
+        filas.forEach(r -> totales.merge(r.idCliente(), r.total() == null ? BigDecimal.ZERO : r.total(), BigDecimal::add));
+        totales.forEach((cliente, total) ->
+                System.out.println("  Total del cliente " + cliente + ": " + total.toPlainString()));
+    }
+
+    private void reporteRankingRutas(Scanner scanner, AnaliticaService analitica) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de creación del envío");
+        int limite = readInt(scanner, "Cantidad de posiciones: ", "10");
+        List<RankingRutaIncidentes> ranking = analitica.rankingRutasPorIncidentes(periodo, limite);
+        ConsoleUtils.printSubHeader("RANKING DE RUTAS POR INCIDENTES | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of("#", "Ruta", "Envíos", "Con incidentes", "Incidentes", "Sin resolver",
+                        "Graves", "Prom./envío"),
+                ranking.stream().map(r -> fila(String.valueOf(r.posicion()), r.ruta(), String.valueOf(r.envios()),
+                        String.valueOf(r.enviosConIncidentes()), String.valueOf(r.incidentes().total()),
+                        String.valueOf(r.incidentes().sinResolver()), String.valueOf(r.incidentes().graves()),
+                        texto(r.promedioPorEnvio()))).toList());
+        ConteoIncidentes sinEnvio = analitica.incidentesSinEnvio();
+        if (sinEnvio.total() > 0) {
+            ConsoleUtils.printInfo(sinEnvio.total() + " incidente(s) sin envío asociado (contenedor sin asignar) "
+                    + "no se incluyen en el ranking.");
+        }
+        System.out.println("  Sin resolver = ABIERTO o EN_TRATAMIENTO. Graves = severidad ALTA o CRITICA.");
+    }
+
+    private void reporteAnomaliasTemperatura(Scanner scanner, AnaliticaService analitica) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de lectura (UTC)");
+        BigDecimal umbral = readDecimal(scanner, "Umbral de puntaje z (|z| mínimo): ", new BigDecimal("2.0"));
+        int minimo = readInt(scanner, "Mínimo de lecturas por sensor: ", "5");
+        List<AnomaliaTemperatura> anomalias = analitica.anomaliasTemperatura(periodo,
+                umbral == null ? 2.0 : umbral.doubleValue(), minimo);
+        ConsoleUtils.printSubHeader("ANOMALIAS DE TEMPERATURA (|z| >= " + (umbral == null ? "2.0" : umbral.toPlainString())
+                + ") | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of("Fecha (UTC)", "Sensor", "Contenedor", "Tipo", "Envío", "Cliente",
+                        "Temp. (C)", "Media", "Desvío", "z", "Alerta por regla"),
+                anomalias.stream().map(a -> fila(
+                        a.lectura().fecha() == null ? null : a.lectura().fecha().toString().replace('T', ' '),
+                        a.lectura().idSensor(), a.lectura().idContenedor(), a.tipoContenedor(),
+                        a.lectura().idEnvio(), a.envio() == null ? null : a.envio().razonSocial(),
+                        decimal(a.lectura().temperatura()), decimal(a.lectura().media()),
+                        decimal(a.lectura().desvio()), decimal(a.lectura().puntajeZ()),
+                        a.alertadaPorRegla() ? "SI" : "NO")).toList());
+        long sinAlerta = anomalias.stream().filter(a -> !a.alertadaPorRegla()).count();
+        if (!anomalias.isEmpty()) {
+            System.out.println("  Anomalías no detectadas por las reglas de umbral fijo: " + sinAlerta);
+        }
+        System.out.println("  z = (temperatura - media del sensor) / desvío del sensor en el período.");
+    }
+
+    private void reporteEnvios(Scanner scanner, ReportesService reportes) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de creación del envío");
+        String pais = read(scanner, "País de destino (vacío = todos): ", null);
+        List<String> estados = new java.util.ArrayList<>(List.of("TODOS"));
+        estados.addAll(values(EstadoEnvio.values()));
+        String estado = chooseValue(scanner, "Estado", estados, "TODOS");
+        Integer idCliente = readNullableInt(scanner, "ID cliente (vacío = todos): ", null);
+        boolean soloDemorados = readSiNo(scanner, "¿Solo envíos demorados? [s/N]: ");
+        boolean soloIncidentes = readSiNo(scanner, "¿Solo envíos con incidentes sin resolver? [s/N]: ");
+        List<ReporteEnvioFila> filas = reportes.reporteEnvios(new FiltroEnvios(periodo, pais,
+                "TODOS".equals(estado) ? null : estado, idCliente, soloDemorados, soloIncidentes));
+        ConsoleUtils.printSubHeader("REPORTE DE ENVIOS | " + periodo.descripcion()
+                + (pais == null ? "" : " | destino " + pais) + ("TODOS".equals(estado) ? "" : " | " + estado)
+                + (idCliente == null ? "" : " | cliente " + idCliente)
+                + (soloDemorados ? " | solo demorados" : "") + (soloIncidentes ? " | con incidentes sin resolver" : ""));
+        ConsoleUtils.printTable(List.of("Envío", "Cliente", "Ruta", "Estado", "Prioridad", "Entrega plan.",
+                        "Atraso (días)", "Incidentes", "Sin resolver"),
+                filas.stream().map(f -> fila(f.envio().idEnvio(), f.envio().idCliente() + " - " + f.envio().razonSocial(),
+                        f.envio().ruta(), f.envio().estado(), f.envio().prioridad(),
+                        f.envio().entregaPlanificada() == null ? null : f.envio().entregaPlanificada().toLocalDate().toString(),
+                        texto(f.envio().diasAtraso()), String.valueOf(f.incidentes().total()),
+                        String.valueOf(f.incidentes().sinResolver()))).toList());
+        if (!filas.isEmpty()) {
+            System.out.printf("  Envíos: %d | demorados: %d | con incidentes: %d | con incidentes sin resolver: %d%n",
+                    filas.size(), filas.stream().filter(f -> f.envio().demorado()).count(),
+                    filas.stream().filter(f -> f.incidentes().total() > 0).count(),
+                    filas.stream().filter(f -> f.incidentes().sinResolver() > 0).count());
+        }
+        System.out.println("  Demorado = estado DEMORADO, entregado después de lo planificado o activo con la entrega vencida.");
+    }
+
+    private void reportePromedioIncidentes(Scanner scanner, ReportesService reportes) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de creación del envío");
+        DimensionIncidentes dimension = DimensionIncidentes.valueOf(
+                chooseValue(scanner, "Agrupar por", values(DimensionIncidentes.values()), "PAIS_DESTINO"));
+        List<PromedioIncidentes> filas = reportes.promedioIncidentes(periodo, dimension);
+        ConsoleUtils.printSubHeader("PROMEDIO DE INCIDENTES POR " + dimension.etiqueta().toUpperCase()
+                + " | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of(dimension.etiqueta(), "Envíos", "Con incidentes", "Incidentes",
+                        "Sin resolver", "Graves", "Prom./envío"),
+                filas.stream().map(r -> fila(r.grupo(), String.valueOf(r.envios()),
+                        String.valueOf(r.enviosConIncidentes()), String.valueOf(r.incidentes().total()),
+                        String.valueOf(r.incidentes().sinResolver()), String.valueOf(r.incidentes().graves()),
+                        texto(r.promedioPorEnvio()))).toList());
+        System.out.println("  El promedio incluye en el denominador los envíos sin incidentes.");
+    }
+
+    private boolean readSiNo(Scanner scanner, String prompt) {
+        String answer = read(scanner, prompt, null);
+        return answer != null && (answer.equalsIgnoreCase("s") || answer.equalsIgnoreCase("si")
+                || answer.equalsIgnoreCase("sí"));
+    }
+
+    private static String decimal(double value) {
+        return Double.isNaN(value) ? null : String.format(java.util.Locale.ROOT, "%.2f", value);
+    }
+
+    /** Fila de tabla que admite celdas nulas (List.of no las acepta). */
+    private static List<String> fila(String... celdas) {
+        return java.util.Arrays.asList(celdas);
+    }
+
+    private static String texto(BigDecimal value) {
+        return value == null ? null : value.toPlainString();
     }
 
     private void menuFinanzas(Scanner scanner, FinanzasService finanzas) {
@@ -131,39 +370,46 @@ public class MenuPrincipal {
 
     private void menuMonitoreo(Scanner scanner, SimuladorIoTService simulador,
                                AbmReglasMonitoreoService reglas, MonitoreoService monitoreo) {
-        ConsoleUtils.printHeader("MONITOREO E IOT");
-        System.out.println(" [1] Simular lecturas para sensores activos\n [2] ABM reglas de monitoreo\n" +
-                " [3] Procesar alertas e incidentes\n [4] Listar alertas activas\n" +
-                " [5] Gestionar incidentes abiertos\n [6] Consultas por contenedor\n" +
-                " [7] DEBUG: Limpiar lecturas, alertas e incidentes\n [0] Volver");
-        switch (read(scanner, "Seleccione una opcion: ")) {
-            case "1" -> {
-                int cantidad = readInt(scanner, "Cantidad de lecturas por sensor: ");
-                SimuladorIoTService.SimulationResult result = simulador.generar(cantidad);
-                ConsoleUtils.printSuccess(String.format(
-                        "Se generaron %d lecturas para %d sensores activos. Alertas: %d. Incidentes: %d.",
-                        result.lecturasGeneradas(), result.sensoresActivos(),
-                        result.alertasGeneradas(), result.incidentesGenerados()));
+        boolean volver = false;
+        while (!volver) {
+            ConsoleUtils.printHeader("MONITOREO E IOT");
+            System.out.println(" [1] Simular lecturas para sensores activos\n [2] ABM reglas de monitoreo\n" +
+                    " [3] Procesar alertas e incidentes\n [4] Listar alertas activas\n" +
+                    " [5] Gestionar incidentes abiertos\n [6] Consultas por contenedor\n" +
+                    " [7] DEBUG: Limpiar lecturas, alertas e incidentes\n [0] Volver");
+            try {
+                switch (read(scanner, "Seleccione una opcion: ")) {
+                    case "1" -> {
+                        int cantidad = readInt(scanner, "Cantidad de lecturas por sensor: ");
+                        SimuladorIoTService.SimulationResult result = simulador.generar(cantidad);
+                        ConsoleUtils.printSuccess(String.format(
+                                "Se generaron %d lecturas para %d sensores activos. Alertas: %d. Incidentes: %d.",
+                                result.lecturasGeneradas(), result.sensoresActivos(),
+                                result.alertasGeneradas(), result.incidentesGenerados()));
+                    }
+                    case "2" -> menuReglas(scanner, reglas);
+                    case "3" -> {
+                        MonitoreoService.ProcessingResult result = monitoreo.procesarLecturas();
+                        ConsoleUtils.printSuccess(String.format(
+                                "Alertas nuevas: %d. Incidentes nuevos: %d. Activas: %d. Abiertos: %d.",
+                                result.alertasGeneradas(), result.incidentesGenerados(),
+                                monitoreo.alertasActivas().size(), monitoreo.incidentesActivos().size()));
+                    }
+                    case "4" -> imprimirResultados("ALERTAS ACTIVAS", monitoreo.alertasActivas());
+                    case "5" -> gestionarIncidentes(scanner, monitoreo);
+                    case "6" -> menuConsultasMonitoreo(scanner, monitoreo);
+                    case "7" -> {
+                        monitoreo.limpiarDatosDebug();
+                        ConsoleUtils.printSuccess(
+                                "DEBUG: se limpiaron lecturas, alertas e incidentes. "
+                                        + "Las reglas, contenedores y sensores no fueron modificados.");
+                    }
+                    case "0" -> volver = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
             }
-            case "2" -> menuReglas(scanner, reglas);
-            case "3" -> {
-                MonitoreoService.ProcessingResult result = monitoreo.procesarLecturas();
-                ConsoleUtils.printSuccess(String.format(
-                        "Alertas nuevas: %d. Incidentes nuevos: %d. Activas: %d. Abiertos: %d.",
-                        result.alertasGeneradas(), result.incidentesGenerados(),
-                        monitoreo.alertasActivas().size(), monitoreo.incidentesActivos().size()));
-            }
-            case "4" -> imprimirResultados("ALERTAS ACTIVAS", monitoreo.alertasActivas());
-            case "5" -> gestionarIncidentes(scanner, monitoreo);
-            case "6" -> menuConsultasMonitoreo(scanner, monitoreo);
-            case "7" -> {
-                monitoreo.limpiarDatosDebug();
-                ConsoleUtils.printSuccess(
-                        "DEBUG: se limpiaron lecturas, alertas e incidentes. "
-                                + "Las reglas, contenedores y sensores no fueron modificados.");
-            }
-            case "0" -> { }
-            default -> ConsoleUtils.printError("Opcion no valida.");
         }
     }
 
@@ -191,59 +437,85 @@ public class MenuPrincipal {
     }
 
     private void menuConsultasMonitoreo(Scanner scanner, MonitoreoService monitoreo) {
-            List<ContenedorAggregate> disponibles = new AbmContenedoresService(
-                    new com.uade.tpo.repository.jdbc.JdbcContenedorRepository()).listar();
-            if (disponibles.isEmpty()) {
-                System.out.println("No hay contenedores registrados.");
+        List<ContenedorAggregate> disponibles = new AbmContenedoresService(
+                new com.uade.tpo.repository.jdbc.JdbcContenedorRepository()).listar();
+        if (disponibles.isEmpty()) {
+            System.out.println("No hay contenedores registrados.");
+            return;
+        }
+        disponibles.forEach(item -> System.out.println(item.contenedor().idContenedor()
+                + " | " + item.contenedor().estado()));
+        String id = null;
+        while (id == null) {
+            String candidato = read(scanner, "ID contenedor (0 = volver): ");
+            if ("0".equals(candidato)) {
                 return;
             }
-            disponibles.forEach(item -> System.out.println(item.contenedor().idContenedor()
-                    + " | " + item.contenedor().estado()));
-            String id = read(scanner, "ID contenedor: ");
-            monitoreo.contenedor(id);
-            boolean volver = false;
-            while (!volver) {
-                System.out.println(" [1] Sensores y estados\n [2] Lecturas históricas\n" +
-                        " [3] Alertas\n [4] Incidentes\n [5] Posiciones GPS\n [0] Volver");
+            try {
+                monitoreo.contenedor(candidato);
+                id = candidato;
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+            }
+        }
+        boolean volver = false;
+        while (!volver) {
+            ConsoleUtils.printSubHeader("CONSULTAS DEL CONTENEDOR " + id);
+            System.out.println(" [1] Sensores y estados\n [2] Lecturas históricas\n" +
+                    " [3] Alertas\n [4] Incidentes\n [5] Posiciones GPS\n [0] Volver");
+            try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
                     case "1" -> monitoreo.contenedor(id).sensores()
                             .forEach(sensor -> System.out.println(sensor.idSensor() + " | "
                                     + sensor.tipo() + " | " + sensor.estadoActual()));
-                    case "2" -> monitoreo.lecturas(id).forEach(System.out::println);
-                    case "3" -> monitoreo.alertas(id).forEach(System.out::println);
-                    case "4" -> monitoreo.incidentes(id).forEach(System.out::println);
-                    case "5" -> monitoreo.posicionesGps(id).forEach(lectura ->
-                            System.out.println(lectura.getDate("fecha_y_hora") + " | "
-                                    + lectura.get("posicion_gps")));
+                    case "2" -> imprimirResultados("LECTURAS HISTÓRICAS", monitoreo.lecturas(id));
+                    case "3" -> imprimirResultados("ALERTAS", monitoreo.alertas(id));
+                    case "4" -> imprimirResultados("INCIDENTES", monitoreo.incidentes(id));
+                    case "5" -> {
+                        List<org.bson.Document> posiciones = monitoreo.posicionesGps(id);
+                        if (posiciones.isEmpty()) {
+                            System.out.println("No hay posiciones registradas.");
+                        }
+                        posiciones.forEach(lectura ->
+                                System.out.println(lectura.getDate("fecha_y_hora") + " | "
+                                        + lectura.get("posicion_gps")));
+                    }
                     case "0" -> volver = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
-                if (!volver) {
-                    System.out.println();
-                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
             }
         }
+    }
 
     private void menuReglas(Scanner scanner, AbmReglasMonitoreoService service) {
-        switch (crudOption(scanner, "REGLAS DE MONITOREO")) {
-            case "1" -> {
-                service.alta(readRegla(scanner, null));
-                ConsoleUtils.printSuccess("Regla creada correctamente.");
+        boolean volver = false;
+        while (!volver) {
+            try {
+                switch (crudOption(scanner, "REGLAS DE MONITOREO")) {
+                    case "1" -> {
+                        service.alta(readRegla(scanner, null));
+                        ConsoleUtils.printSuccess("Regla creada correctamente.");
+                    }
+                    case "2" -> service.listar().forEach(System.out::println);
+                    case "3" -> {
+                        String id = read(scanner, "ID de regla: ");
+                        service.modificar(readRegla(scanner, service.listar().stream()
+                                .filter(r -> r.idRegla().equals(id)).findFirst()
+                                .orElseThrow(() -> new IllegalArgumentException("Regla inexistente: " + id))));
+                        ConsoleUtils.printSuccess("Regla modificada correctamente.");
+                    }
+                    case "4" -> {
+                        service.baja(read(scanner, "ID de regla: "));
+                        ConsoleUtils.printSuccess("Regla desactivada correctamente.");
+                    }
+                    case "0" -> volver = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
             }
-            case "2" -> service.listar().forEach(System.out::println);
-            case "3" -> {
-                String id = read(scanner, "ID de regla: ");
-                service.modificar(readRegla(scanner, service.listar().stream()
-                        .filter(r -> r.idRegla().equals(id)).findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException("Regla inexistente: " + id))));
-                ConsoleUtils.printSuccess("Regla modificada correctamente.");
-            }
-            case "4" -> {
-                service.baja(read(scanner, "ID de regla: "));
-                ConsoleUtils.printSuccess("Regla desactivada correctamente.");
-            }
-            case "0" -> { }
-            default -> ConsoleUtils.printError("Opcion no valida.");
         }
     }
 
@@ -326,38 +598,43 @@ public class MenuPrincipal {
         while (!back) {
             ConsoleUtils.printHeader("ABM DE MAESTROS");
             System.out.println(" [1] Clientes\n [2] Proveedores\n [3] Operadores logisticos\n [4] Usuarios\n [5] Contenedores (sensores)\n [6] Envios (asignacion y tramos)\n [0] Volver");
-            switch (read(scanner, "Seleccione una opcion: ")) {
-                case "1" -> menuClientes(scanner, abm);
-                case "2" -> menuTerceros(scanner, abm, true);
-                case "3" -> menuTerceros(scanner, abm, false);
-                case "4" -> menuUsuarios(scanner, abm);
-                case "5" -> menuContenedores(scanner, contenedores);
-                case "6" -> menuEnvios(scanner, envios, generarEnvios);
-                case "0" -> back = true;
-                default -> ConsoleUtils.printError("Opcion no valida.");
+            try {
+                switch (read(scanner, "Seleccione una opcion: ")) {
+                    case "1" -> menuClientes(scanner, abm);
+                    case "2" -> menuTerceros(scanner, abm, true);
+                    case "3" -> menuTerceros(scanner, abm, false);
+                    case "4" -> menuUsuarios(scanner, abm);
+                    case "5" -> menuContenedores(scanner, contenedores);
+                    case "6" -> menuEnvios(scanner, envios, generarEnvios);
+                    case "0" -> back = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
             }
         }
     }
 
     private void menuContenedores(Scanner scanner, AbmContenedoresService service) {
-        switch (crudOption(scanner, "CONTENEDORES")) {
-            case "1" -> {
-                ContenedorAggregate created = service.alta(readContenedorAggregate(scanner, null));
-                ConsoleUtils.printSuccess("Contenedor creado con " + created.sensores().size() + " sensor(es).");
+        repetirCrud(scanner, "CONTENEDORES", opcion -> {
+            switch (opcion) {
+                case "1" -> {
+                    ContenedorAggregate created = service.alta(readContenedorAggregate(scanner, null));
+                    ConsoleUtils.printSuccess("Contenedor creado con " + created.sensores().size() + " sensor(es).");
+                }
+                case "2" -> service.listar().forEach(this::printContenedor);
+                case "3" -> {
+                    String id = read(scanner, "ID contenedor: ");
+                    service.modificar(readContenedorAggregate(scanner, service.buscar(id)));
+                    ConsoleUtils.printSuccess("Contenedor y sensores modificados.");
+                }
+                case "4" -> {
+                    service.baja(read(scanner, "ID contenedor: "));
+                    ConsoleUtils.printSuccess("Contenedor dado de baja logicamente.");
+                }
+                default -> ConsoleUtils.printError("Opcion no valida.");
             }
-            case "2" -> service.listar().forEach(this::printContenedor);
-            case "3" -> {
-                String id = read(scanner, "ID contenedor: ");
-                service.modificar(readContenedorAggregate(scanner, service.buscar(id)));
-                ConsoleUtils.printSuccess("Contenedor y sensores modificados.");
-            }
-            case "4" -> {
-                service.baja(read(scanner, "ID contenedor: "));
-                ConsoleUtils.printSuccess("Contenedor dado de baja logicamente.");
-            }
-            case "0" -> { }
-            default -> ConsoleUtils.printError("Opcion no valida.");
-        }
+        });
     }
 
     private ContenedorAggregate readContenedorAggregate(Scanner scanner, ContenedorAggregate current) {
@@ -410,21 +687,22 @@ public class MenuPrincipal {
     }
 
     private void menuEnvios(Scanner scanner, AbmEnviosService service, GenerarEnvioService generator) {
-                switch (crudOption(scanner, "ENVIOS")) {
-                    case "1" -> generateShipment(scanner, generator);
-                    case "2" -> {
-                        for (EnvioAggregate item : service.listar()) printEnvio(item);
-                    }
-                    case "3" -> {
-                        modifyShipment(scanner, service);
-                    }
-                    case "4" -> {
-                        cancelShipment(scanner, service);
-                    }
-                    case "0" -> { }
-                    default -> ConsoleUtils.printError("Opcion no valida.");
+        repetirCrud(scanner, "ENVIOS", opcion -> {
+            switch (opcion) {
+                case "1" -> generateShipment(scanner, generator);
+                case "2" -> {
+                    for (EnvioAggregate item : service.listar()) printEnvio(item);
                 }
+                case "3" -> {
+                    modifyShipment(scanner, service);
+                }
+                case "4" -> {
+                    cancelShipment(scanner, service);
+                }
+                default -> ConsoleUtils.printError("Opcion no valida.");
             }
+        });
+    }
 
     private void generateShipment(Scanner scanner, GenerarEnvioService generator) {
         while (true) {
@@ -549,76 +827,97 @@ public class MenuPrincipal {
             }
 
     private void menuClientes(Scanner scanner, AbmMaestrosService abm) {
-        switch (crudOption(scanner, "CLIENTES")) {
-            case "1" -> {
-                Cliente c = abm.altaCliente(readCliente(scanner, null));
-                ConsoleUtils.printSuccess("Cliente creado con ID " + c.getIdCliente() + " y proyectado en Neo4j.");
+        repetirCrud(scanner, "CLIENTES", opcion -> {
+            switch (opcion) {
+                case "1" -> {
+                    Cliente c = abm.altaCliente(readCliente(scanner, null));
+                    ConsoleUtils.printSuccess("Cliente creado con ID " + c.getIdCliente() + " y proyectado en Neo4j.");
+                }
+                case "2" -> printAll(abm.listarClientes());
+                case "3" -> {
+                    int id = readInt(scanner, "ID: ");
+                    Cliente current = abm.listarClientes().stream().filter(c -> id == c.getIdCliente()).findFirst()
+                            .orElseThrow(() -> new IllegalArgumentException("Cliente inexistente."));
+                    abm.modificarCliente(readCliente(scanner, current));
+                    ConsoleUtils.printSuccess("Cliente modificado y proyectado en Neo4j.");
+                }
+                case "4" -> {
+                    abm.bajaCliente(readInt(scanner, "ID: "));
+                    ConsoleUtils.printSuccess("Cliente dado de baja logicamente y actualizado en Neo4j.");
+                }
+                default -> ConsoleUtils.printError("Opcion no valida.");
             }
-            case "2" -> printAll(abm.listarClientes());
-            case "3" -> {
-                int id = readInt(scanner, "ID: ");
-                Cliente current = abm.listarClientes().stream().filter(c -> id == c.getIdCliente()).findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException("Cliente inexistente."));
-                abm.modificarCliente(readCliente(scanner, current));
-                ConsoleUtils.printSuccess("Cliente modificado y proyectado en Neo4j.");
-            }
-            case "4" -> {
-                abm.bajaCliente(readInt(scanner, "ID: "));
-                ConsoleUtils.printSuccess("Cliente dado de baja logicamente y actualizado en Neo4j.");
-            }
-            case "0" -> { }
-            default -> ConsoleUtils.printError("Opcion no valida.");
-        }
+        });
     }
 
     private void menuTerceros(Scanner scanner, AbmMaestrosService abm, boolean proveedor) {
         String title = proveedor ? "PROVEEDORES" : "OPERADORES LOGISTICOS";
-        switch (crudOption(scanner, title)) {
-            case "1" -> {
-                Tercero input = readTercero(scanner, null);
-                Tercero created = proveedor ? abm.altaProveedor(input) : abm.altaOperador(input);
-                ConsoleUtils.printSuccess("Registro creado con ID " + created.idTercero() + " y proyectado en Neo4j.");
+        repetirCrud(scanner, title, opcion -> {
+            switch (opcion) {
+                case "1" -> {
+                    Tercero input = readTercero(scanner, null);
+                    Tercero created = proveedor ? abm.altaProveedor(input) : abm.altaOperador(input);
+                    ConsoleUtils.printSuccess("Registro creado con ID " + created.idTercero() + " y proyectado en Neo4j.");
+                }
+                case "2" -> printAll(proveedor ? abm.listarProveedores() : abm.listarOperadores());
+                case "3" -> {
+                    int id = readInt(scanner, "ID: ");
+                    Tercero current = (proveedor ? abm.listarProveedores() : abm.listarOperadores()).stream()
+                            .filter(t -> id == t.idTercero()).findFirst()
+                            .orElseThrow(() -> new IllegalArgumentException("Registro inexistente."));
+                    Tercero updated = proveedor ? abm.modificarProveedor(readTercero(scanner, current))
+                            : abm.modificarOperador(readTercero(scanner, current));
+                    ConsoleUtils.printSuccess("Registro modificado con ID " + updated.idTercero() + ".");
+                }
+                case "4" -> {
+                    int id = readInt(scanner, "ID: ");
+                    if (proveedor) abm.bajaProveedor(id); else abm.bajaOperador(id);
+                    ConsoleUtils.printSuccess("Registro dado de baja logicamente y actualizado en Neo4j.");
+                }
+                default -> ConsoleUtils.printError("Opcion no valida.");
             }
-            case "2" -> printAll(proveedor ? abm.listarProveedores() : abm.listarOperadores());
-            case "3" -> {
-                int id = readInt(scanner, "ID: ");
-                Tercero current = (proveedor ? abm.listarProveedores() : abm.listarOperadores()).stream()
-                        .filter(t -> id == t.idTercero()).findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException("Registro inexistente."));
-                Tercero updated = proveedor ? abm.modificarProveedor(readTercero(scanner, current))
-                        : abm.modificarOperador(readTercero(scanner, current));
-                ConsoleUtils.printSuccess("Registro modificado con ID " + updated.idTercero() + ".");
-            }
-            case "4" -> {
-                int id = readInt(scanner, "ID: ");
-                if (proveedor) abm.bajaProveedor(id); else abm.bajaOperador(id);
-                ConsoleUtils.printSuccess("Registro dado de baja logicamente y actualizado en Neo4j.");
-            }
-            case "0" -> { }
-            default -> ConsoleUtils.printError("Opcion no valida.");
-        }
+        });
     }
 
     private void menuUsuarios(Scanner scanner, AbmMaestrosService abm) {
-        switch (crudOption(scanner, "USUARIOS")) {
-            case "1" -> {
-                Usuario u = abm.altaUsuario(readUsuario(scanner, null));
-                ConsoleUtils.printSuccess("Usuario creado con ID " + u.getIdUsuario() + ".");
+        repetirCrud(scanner, "USUARIOS", opcion -> {
+            switch (opcion) {
+                case "1" -> {
+                    Usuario u = abm.altaUsuario(readUsuario(scanner, null));
+                    ConsoleUtils.printSuccess("Usuario creado con ID " + u.getIdUsuario() + ".");
+                }
+                case "2" -> printAll(abm.listarUsuarios());
+                case "3" -> {
+                    int id = readInt(scanner, "ID: ");
+                    Usuario current = abm.listarUsuarios().stream().filter(u -> id == u.getIdUsuario()).findFirst()
+                            .orElseThrow(() -> new IllegalArgumentException("Usuario inexistente."));
+                    abm.modificarUsuario(readUsuario(scanner, current));
+                    ConsoleUtils.printSuccess("Usuario modificado.");
+                }
+                case "4" -> {
+                    abm.bajaUsuario(readInt(scanner, "ID: "));
+                    ConsoleUtils.printSuccess("Usuario dado de baja logicamente.");
+                }
+                default -> ConsoleUtils.printError("Opcion no valida.");
             }
-            case "2" -> printAll(abm.listarUsuarios());
-            case "3" -> {
-                int id = readInt(scanner, "ID: ");
-                Usuario current = abm.listarUsuarios().stream().filter(u -> id == u.getIdUsuario()).findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException("Usuario inexistente."));
-                abm.modificarUsuario(readUsuario(scanner, current));
-                ConsoleUtils.printSuccess("Usuario modificado.");
+        });
+    }
+
+    /**
+     * Repite un menú de alta, listado, modificación y baja hasta elegir [0].
+     * Los errores de una acción se informan sin salir del menú.
+     */
+    private void repetirCrud(Scanner scanner, String title, java.util.function.Consumer<String> acciones) {
+        while (true) {
+            String opcion = crudOption(scanner, title);
+            if ("0".equals(opcion)) {
+                return;
             }
-            case "4" -> {
-                abm.bajaUsuario(readInt(scanner, "ID: "));
-                ConsoleUtils.printSuccess("Usuario dado de baja logicamente.");
+            try {
+                acciones.accept(opcion);
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
             }
-            case "0" -> { }
-            default -> ConsoleUtils.printError("Opcion no valida.");
         }
     }
 
@@ -700,7 +999,7 @@ public class MenuPrincipal {
     }
 
     private Integer readNullableInt(Scanner s, String prompt, Integer defaultValue) {
-        String value = read(s, prompt, defaultValue == null ? "" : defaultValue.toString());
+        String value = read(s, prompt, defaultValue == null ? null : defaultValue.toString());
         if (value == null || value.isBlank()) return null;
         try { return Integer.valueOf(value); }
         catch (NumberFormatException e) { throw new IllegalArgumentException("El ID debe ser un numero entero."); }
@@ -739,6 +1038,7 @@ public class MenuPrincipal {
         System.out.println(" [3] ABM de clientes, proveedores, operadores y usuarios");
         System.out.println(" [4] Cuentas corrientes, facturacion y finanzas");
         System.out.println(" [5] Monitoreo e IoT");
+        System.out.println(" [6] Analitica, reportes y predicciones");
         System.out.println(" [0] Salir");
     }
 

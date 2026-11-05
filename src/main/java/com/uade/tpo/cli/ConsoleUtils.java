@@ -43,6 +43,51 @@ public class ConsoleUtils {
         System.out.println(BLUE + "[INFO] " + RESET + message);
     }
 
+    /**
+     * Imprime una tabla con columnas de ancho ajustado al contenido.
+     * Los valores nulos se muestran como "-".
+     */
+    public static void printTable(java.util.List<String> headers, java.util.List<java.util.List<String>> rows) {
+        if (rows.isEmpty()) {
+            printInfo("No hay datos para el período o los filtros elegidos.");
+            return;
+        }
+        int[] widths = new int[headers.size()];
+        for (int i = 0; i < headers.size(); i++) {
+            widths[i] = headers.get(i).length();
+        }
+        for (java.util.List<String> row : rows) {
+            for (int i = 0; i < headers.size(); i++) {
+                widths[i] = Math.max(widths[i], cell(row, i).length());
+            }
+        }
+        StringBuilder separator = new StringBuilder("  +");
+        for (int width : widths) {
+            separator.append("-".repeat(width + 2)).append('+');
+        }
+        System.out.println(separator);
+        System.out.println(BOLD + formatRow(headers, widths) + RESET);
+        System.out.println(separator);
+        for (java.util.List<String> row : rows) {
+            System.out.println(formatRow(row, widths));
+        }
+        System.out.println(separator);
+        System.out.println("  Filas: " + rows.size());
+    }
+
+    private static String formatRow(java.util.List<String> row, int[] widths) {
+        StringBuilder line = new StringBuilder("  |");
+        for (int i = 0; i < widths.length; i++) {
+            line.append(' ').append(String.format("%-" + widths[i] + "s", cell(row, i))).append(" |");
+        }
+        return line.toString();
+    }
+
+    private static String cell(java.util.List<String> row, int index) {
+        String value = index < row.size() ? row.get(index) : null;
+        return value == null ? "-" : value;
+    }
+
     public static void printRow(String col1, String col2, String col3) {
         System.out.printf("  | %-24s | %-12s | %-36s |%n", col1, col2, col3);
     }

@@ -559,10 +559,39 @@ Esto deja preparada la base para consultas cross-db complejas sin duplicar toda
 la información relacional en MongoDB. La implementación de reportes, analítica
 agregada y predicciones queda deliberadamente postergada.
 
+## Analítica, Reportes y Predicciones (en curso)
+
+Plan detallado en `plan_analitica_reportes.md`. Menú principal `[6]`:
+
+```text
+ANALISIS
+[1] Ranking de clientes por volumen transportado            (PostgreSQL)
+[2] Ranking de rutas con mas incidentes                     (PostgreSQL + MongoDB)
+[3] Deteccion de anomalias de temperatura                   (MongoDB + PostgreSQL)
+REPORTES
+[4] Envios por pais, estado, cliente, demoras e incidentes  (PostgreSQL + MongoDB)
+[5] Tiempos maximos y minimos de envio por cliente          (PostgreSQL)
+[6] Tiempos promedio de entrega                             (PostgreSQL)
+[7] Promedio de incidentes por pais / estado / cliente      (PostgreSQL + MongoDB)
+[8] Costos por tipo de transporte                           (PostgreSQL)
+[9] Gasto mensual por cliente                               (PostgreSQL)
+```
+
+Todos aceptan un período opcional. Los reportes cross-db consultan un motor
+después del otro y combinan en memoria (sin eventos). Archivos principales:
+`AnaliticaService.java`, `ReportesService.java`, `JdbcAnaliticaRepository.java`,
+`MongoTelemetriaAnaliticaRepository.java` y los DTOs de `model/dto/analitica`.
+Pruebas: `AnaliticaReportesServiceTest` y `AnaliticaCrossDbServiceTest`
+(unitarias, con repositorios falsos) y `AnaliticaIntegrationTest` (requiere
+`seed-analitica.ps1`).
+
+Pendiente: red de relaciones (Neo4j), desempeño histórico, predicción de
+atrasos y reporte parametrizado facturable.
+
 ## Pendientes o posibles mejoras
 
 1. Implementar Analítica, Reportes y Predicciones según
-   `plan_analitica_reportes.md` (pasos 1 y 2 completados el 2026-11-04). Deberá combinar MongoDB con
+   `plan_analitica_reportes.md` (pasos 1 a 4 completados el 2026-11-04). Deberá combinar MongoDB con
    PostgreSQL para obtener métricas por cliente, país, estado, envío, ruta,
    sensor y contenedor.
 2. Completar mensajería con clientes, proveedores y operadores.

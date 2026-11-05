@@ -1,0 +1,30 @@
+package com.uade.tpo.repository;
+
+import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
+import com.uade.tpo.model.dto.analitica.LecturaAnomala;
+import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Consultas agregadas sobre MongoDB (incidentes, lecturas y alertas) para
+ * combinarlas con los datos relacionales de PostgreSQL.
+ */
+public interface TelemetriaAnaliticaRepository {
+    /** Incidentes agrupados por envío, solo para los envíos indicados. Los envíos sin incidentes no aparecen. */
+    Map<String, ConteoIncidentes> incidentesPorEnvio(Collection<String> idsEnvio);
+
+    /** Incidentes cuya lectura no pudo asociarse a un envío (contenedor sin asignar). */
+    ConteoIncidentes incidentesSinEnvio();
+
+    /**
+     * Lecturas de sensores de temperatura con |z| >= umbralZ respecto de su sensor,
+     * en el período por fecha de lectura. Se ignoran sensores con menos de minimoLecturas.
+     */
+    java.util.List<LecturaAnomala> anomaliasTemperatura(PeriodoConsulta periodo, double umbralZ, int minimoLecturas);
+
+    /** Subconjunto de lecturas que ya generaron una alerta por regla. */
+    Set<String> lecturasConAlerta(Collection<String> idsLectura);
+}

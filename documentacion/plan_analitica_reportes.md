@@ -186,8 +186,27 @@ Se calcula para envíos no entregados ni cancelados y se guarda en
    `seed-analitica-neo4j.cypher` y `seed-analitica-mongodb.js`, idempotentes
    sobre `TEST-HIST-*`.~~ Completado el 2026-11-04 (`seed-analitica.ps1`),
    junto con G15 y G16.
-3. **Reportes PG puros**: A2, B4, B6, B7, B8 (repositorio + servicio + menú).
-4. **Reportes cross-db Mongo → PG**: A1, B3, B5, A6.
+3. ~~**Reportes PG puros**: A2, B4, B6, B7, B8 (repositorio + servicio + menú).~~
+   Completado el 2026-11-04: `AnaliticaRepository`/`JdbcAnaliticaRepository`,
+   `AnaliticaService` (A2), `ReportesService` (B4, B6, B7, B8), DTOs en
+   `model/dto/analitica` y opción `[6]` del menú principal. Criterios: A2
+   ordena por peso, volumen o cantidad de envíos; B6 agrupa global, por ruta,
+   país de destino o prioridad; B7 y A2 excluyen envíos cancelados.
+4. ~~**Reportes cross-db Mongo → PG**: A1, B3, B5, A6.~~ Completado el
+   2026-11-04: `TelemetriaAnaliticaRepository`/`MongoTelemetriaAnaliticaRepository`
+   (agregaciones de `Incidentes`, `LecturasIoT` con `$setWindowFields` y
+   `Alertas`) y consultas de envíos en `JdbcAnaliticaRepository`. Decisiones:
+   - A1, B3 y B5 leen primero PostgreSQL (envíos creados en el período) y
+     luego MongoDB solo para esos IDs; se combinan en memoria.
+   - "Sin resolver" = `ABIERTO` o `EN_TRATAMIENTO`; "graves" = `ALTA` o
+     `CRITICA`. Los incidentes sin envío se informan aparte en A1.
+   - "Demorado" = estado `DEMORADO`, entregado después de lo planificado o
+     activo con la entrega planificada vencida (con días de atraso).
+   - B5 incluye en el denominador los envíos sin incidentes; "estado" se
+     interpreta como estado del envío.
+   - A6 calcula media y desvío por sensor de temperatura dentro del período,
+     marca |z| >= umbral (2 por defecto) y cruza con `Alertas` para mostrar
+     qué anomalías no detectaron las reglas de umbral fijo.
 5. **Red de relaciones** en Neo4j: A4.
 6. **Desempeño histórico**: A5 (con la atribución de G10).
 7. **Predicción fija**: A3 y su reporte B2.
