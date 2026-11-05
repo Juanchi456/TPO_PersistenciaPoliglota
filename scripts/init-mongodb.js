@@ -79,3 +79,4 @@ database.Alertas.createIndex({ fecha: -1 });
 database.Alertas.createIndex({ id_alerta: 1 }, { unique: true });
 database.Mensajes.createIndex({ id_remitente: 1, id_destinatario: 1, fecha: 1 });
 database.Mensajes.createIndex({ id_envio: 1, fecha: -1 });
+database.Mensajes.createIndex({ tipo_parte: 1, id_parte: 1, fecha: 1 });

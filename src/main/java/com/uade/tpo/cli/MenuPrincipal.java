@@ -42,6 +42,12 @@ import com.uade.tpo.service.ReportesService;
 import com.uade.tpo.service.RedRelacionesService;
 import com.uade.tpo.service.PrediccionService;
 import com.uade.tpo.service.SolicitudReporteService;
+import com.uade.tpo.service.MensajeriaService;
+import com.uade.tpo.model.dto.mensajeria.Direccion;
+import com.uade.tpo.model.dto.mensajeria.MensajeChat;
+import com.uade.tpo.model.dto.mensajeria.Parte;
+import com.uade.tpo.model.dto.mensajeria.ResumenConversacion;
+import com.uade.tpo.model.dto.mensajeria.TipoParte;
 import com.uade.tpo.model.dto.analitica.ContenidoReporte;
 import com.uade.tpo.model.dto.analitica.ParametrosReporte;
 import com.uade.tpo.model.dto.analitica.ReporteGenerado;
@@ -101,6 +107,7 @@ public class MenuPrincipal {
             RedRelacionesService red = new RedRelacionesService();
             PrediccionService prediccion = new PrediccionService();
             SolicitudReporteService solicitudesReporte = new SolicitudReporteService();
+            MensajeriaService mensajeria = new MensajeriaService();
             boolean salir = false;
             while (!salir) {
                 mostrarOpciones();
@@ -112,6 +119,7 @@ public class MenuPrincipal {
                         case "3" -> menuAbm(scanner, abm, envios, generarEnvios, contenedores);
                         case "4" -> menuFinanzas(scanner, finanzas, solicitudesReporte);
                         case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas, monitoreo);
+                        case "7" -> menuMensajeria(scanner, mensajeria);
                         case "6" -> menuAnalitica(scanner, analitica, reportes, red, prediccion, solicitudesReporte);
                         case "0" -> salir = true;
                         default -> ConsoleUtils.printError("Opcion no valida.");
@@ -594,6 +602,72 @@ public class MenuPrincipal {
 
     private static String texto(BigDecimal value) {
         return value == null ? null : value.toPlainString();
+    }
+
+    private void menuMensajeria(Scanner scanner, MensajeriaService mensajeria) {
+        boolean volver = false;
+        while (!volver) {
+            ConsoleUtils.printHeader("MENSAJERIA");
+            System.out.println(" [1] Conversaciones existentes\n [2] Abrir conversacion (ver historial y escribir)\n [0] Volver");
+            try {
+                switch (read(scanner, "Seleccione una opcion: ")) {
+                    case "1" -> {
+                        List<ResumenConversacion> conversaciones = mensajeria.conversaciones();
+                        ConsoleUtils.printTable(List.of("Parte", "ID", "Nombre", "Mensajes", "Último (UTC)", "Último mensaje"),
+                                conversaciones.stream().map(c -> fila(c.tipoParte().etiqueta(), String.valueOf(c.idParte()),
+                                        c.nombre(), String.valueOf(c.mensajes()), fechaMensaje(c.ultimoMensaje()),
+                                        (c.ultimaDireccion() == Direccion.ENVIADO ? "Empresa: " : "Parte: ")
+                                                + recortar(c.ultimoTexto(), 60))).toList());
+                    }
+                    case "2" -> abrirConversacion(scanner, mensajeria);
+                    case "0" -> volver = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+            }
+        }
+    }
+
+    private void abrirConversacion(Scanner scanner, MensajeriaService mensajeria) {
+        TipoParte tipo = TipoParte.valueOf(chooseValue(scanner, "Tipo de parte", values(TipoParte.values()), null));
+        List<Parte> partes = mensajeria.partesActivas(tipo);
+        if (partes.isEmpty()) {
+            ConsoleUtils.printInfo("No hay partes activas de tipo " + tipo.etiqueta() + ".");
+            return;
+        }
+        partes.forEach(p -> System.out.println("  " + p.id() + " - " + p.nombre()));
+        Parte parte = mensajeria.parte(tipo, readInt(scanner, "ID: "));
+        ConsoleUtils.printSubHeader("CONVERSACION CON " + parte.descripcion().toUpperCase());
+        List<MensajeChat> historial = mensajeria.conversacion(tipo, parte.id());
+        if (historial.isEmpty()) {
+            ConsoleUtils.printInfo("Todavía no hay mensajes con esta parte.");
+        }
+        historial.forEach(m -> imprimirMensaje(m, parte));
+        while (true) {
+            String texto = read(scanner, "Mensaje (vacío = volver): ", null);
+            if (texto == null || texto.isBlank()) {
+                return;
+            }
+            try {
+                imprimirMensaje(mensajeria.enviar(tipo, parte.id(), texto), parte);
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+            }
+        }
+    }
+
+    private void imprimirMensaje(MensajeChat m, Parte parte) {
+        String autor = m.direccion() == Direccion.ENVIADO ? "Empresa" : parte.nombre();
+        System.out.println("  [" + fechaMensaje(m.fecha()) + "] " + autor + ": " + m.texto());
+    }
+
+    private static String fechaMensaje(LocalDateTime fecha) {
+        return fecha == null ? null : fecha.toString().replace('T', ' ').substring(0, 16);
+    }
+
+    private static String recortar(String texto, int maximo) {
+        return texto == null || texto.length() <= maximo ? texto : texto.substring(0, maximo - 3) + "...";
     }
 
     private void menuFinanzas(Scanner scanner, FinanzasService finanzas,
@@ -1315,6 +1389,7 @@ public class MenuPrincipal {
         System.out.println(" [4] Cuentas corrientes, facturacion y finanzas");
         System.out.println(" [5] Monitoreo e IoT");
         System.out.println(" [6] Analitica, reportes y predicciones");
+        System.out.println(" [7] Mensajeria con clientes, proveedores y operadores");
         System.out.println(" [0] Salir");
     }
 

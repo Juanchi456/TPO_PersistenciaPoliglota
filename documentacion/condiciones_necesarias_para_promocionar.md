@@ -188,3 +188,17 @@ Implementado en el menú `[6] Analitica, reportes y predicciones` (detalle en
 * Servicio de Mensajería con las partes (Cliente - Proveedores - Operadores Logísticos)
 yo me comunico con cada uno de las partes, no entre si
 tengo que poder seleccionar una de las partes, escribirle un mensaje y ver un historial de respuestas ficticias y mensajes que yo envié
+
+### Estado de implementación
+
+Menú principal `[7] Mensajeria con clientes, proveedores y operadores`:
+
+* `[1]` lista las conversaciones existentes con su último mensaje;
+* `[2]` permite elegir el tipo de parte y el ID, ver el historial completo y
+  escribir mensajes nuevos, que se agregan al historial.
+
+Las partes se validan en PostgreSQL (deben existir con ese rol y estar
+activas) y los mensajes se guardan en MongoDB (colección `Mensajes`). No hay
+respuestas automáticas: las respuestas ficticias de las partes son
+conversaciones fijas cargadas con `scripts/seed-mensajes.ps1` para los
+clientes 9001 y 9002, el proveedor 9103 y el operador 9104.

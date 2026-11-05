@@ -177,6 +177,18 @@ La proyección es idempotente y crea los clientes, terceros, contenedores,
 sensores, envíos, tramos y relaciones `SOLICITA`, `USA`, `TIENE_SENSOR`,
 `TIENE_TRAMO`, `REALIZADO_POR` y `PROVISTO_POR`.
 
+### Conversaciones de demostración (mensajería)
+
+```powershell
+.\scripts\seed-mensajes.ps1
+```
+
+Carga en MongoDB (`Mensajes`) conversaciones fijas con los clientes 9001 y
+9002, el proveedor 9103 y el operador 9104 (requiere los datos de
+`seed-envio-prueba.ps1`). Es idempotente para los mensajes `TEST-MSG-*`.
+En la terminal, `[7] Mensajeria` permite ver esas conversaciones y escribir
+mensajes nuevos a cualquier cliente, proveedor u operador activo.
+
 ### Datos históricos para Analítica, Reportes y Predicciones
 
 ```powershell

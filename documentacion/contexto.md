@@ -314,10 +314,13 @@ El menú principal se encuentra en `MenuPrincipal.java`.
 Actualmente contiene:
 
 ```text
-[1] Diagnóstico de conexiones
-[2] Configuración
-[3] ABM
-[4] Procesos periódicos
+[1] Verificar conectividad
+[2] Ver configuracion
+[3] ABM de clientes, proveedores, operadores y usuarios
+[4] Cuentas corrientes, facturacion y finanzas
+[5] Monitoreo e IoT
+[6] Analitica, reportes y predicciones
+[7] Mensajeria con clientes, proveedores y operadores
 [0] Salir
 ```
 
@@ -605,13 +608,24 @@ El reporte facturable sigue el orden: generación (solo lecturas) ->
 PostgreSQL. Si MongoDB o la facturación fallan, la solicitud queda en ERROR.
 Un reporte sin datos no se registra ni se factura.
 
+## Mensajería
+
+Menú principal `[7]`. `MensajeriaService` valida la parte en PostgreSQL
+(cliente, proveedor u operador activo, según su rol) y guarda o lee los
+mensajes en MongoDB (`Mensajes`, con `tipo_parte`, `id_parte`, `direccion`
+`ENVIADO`/`RECIBIDO`, `texto` y `fecha` UTC). El nombre de la parte no se
+duplica en MongoDB. Los mensajes que escribe el usuario son `ENVIADO`; los
+`RECIBIDO` solo existen en las conversaciones fijas de
+`scripts/seed-mensajes-mongodb.js` (cargar con `.\scripts\seed-mensajes.ps1`).
+Pruebas: `MensajeriaServiceTest` y `MensajeriaIntegrationTest`.
+
 ## Pendientes o posibles mejoras
 
 1. Implementar Analítica, Reportes y Predicciones según
    `plan_analitica_reportes.md` (pasos 1 a 8 completados al 2026-11-05). Deberá combinar MongoDB con
    PostgreSQL para obtener métricas por cliente, país, estado, envío, ruta,
    sensor y contenedor.
-2. Completar mensajería con clientes, proveedores y operadores.
+2. ~~Completar mensajería con clientes, proveedores y operadores.~~ Implementada.
 3. Completar sesiones activas e historial de estados de envíos.
 4. Agregar validación de disponibilidad de contenedores para impedir asignar un
    contenedor a dos envíos activos.
