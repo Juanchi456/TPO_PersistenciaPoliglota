@@ -137,6 +137,14 @@ PG puro en A2, B4, B6, B7, B8 (correcto: son datos relacionales).
   `Procesar alertas` no evalúa lecturas históricas. Las alertas históricas
   vienen precargadas por el seed.
 
+### Encontradas durante el paso 5
+
+- **G20 – El seed de Neo4j pisaba maestros.** `seed-analitica-neo4j.cypher`
+  usaba `SET` sobre clientes y terceros existentes, mientras que el seed de
+  PostgreSQL usa `ON CONFLICT DO NOTHING`: el cliente 9001 quedó con nombres
+  distintos en cada motor. **Resuelto:** `ON CREATE SET` y resincronización
+  del nodo 9001 con PostgreSQL.
+
 ## 3. Diseño de implementación
 
 Nuevos componentes (mismo estilo que `MonitoreoService`/`FinanzasService`):
@@ -207,13 +215,54 @@ Se calcula para envíos no entregados ni cancelados y se guarda en
    - A6 calcula media y desvío por sensor de temperatura dentro del período,
      marca |z| >= umbral (2 por defecto) y cruza con `Alertas` para mostrar
      qué anomalías no detectaron las reglas de umbral fijo.
-5. **Red de relaciones** en Neo4j: A4.
-6. **Desempeño histórico**: A5 (con la atribución de G10).
-7. **Predicción fija**: A3 y su reporte B2.
-8. **Reporte parametrizado facturable**: B1 con `solicitud_reporte`,
-   `Reportes`, factura y débito.
-9. **Pruebas**: unitarias de la fórmula de predicción, del z-score y de la
+5. ~~**Red de relaciones** en Neo4j: A4.~~ Completado el 2026-11-05:
+   `RedRelacionesRepository`/`Neo4jRedRelacionesRepositoryImpl` y
+   `RedRelacionesService`. Cuatro vistas: terceros de un cliente, clientes de
+   un tercero, mapa completo y clientes conectados por operadores o
+   proveedores en común (camino de dos saltos). Por defecto excluye envíos
+   cancelados. Se agregó G20.
+6. ~~**Desempeño histórico**: A5 (con la atribución de G10).~~ Completado el
+   2026-11-05: `AnaliticaService.desempenoHistorico`, con
+   `tramosCompletados` (PostgreSQL) e `incidentesConFecha` (MongoDB).
+   - Un tramo está a tiempo si su llegada real no supera la estimada; la
+     demora promedio promedia la diferencia positiva en días.
+   - G10 resuelto por ventana temporal: cada incidente se atribuye al tramo de
+     su envío cuya ventana [salida real, llegada real] contiene la fecha de
+     inicio, y cuenta para el operador y el proveedor de ese tramo. Los
+     incidentes de tramos todavía en curso o en transbordos se informan como
+     no atribuidos.
+   - Vista total (ordenada de mejor a peor por % a tiempo) o por mes de llegada.
+7. ~~**Predicción fija**: A3 y su reporte B2.~~ Completado el 2026-11-05:
+   `PrediccionService` (modelo `FIJO-v1`), `MongoPrediccionRepository` e
+   `historialAtrasos` en PostgreSQL. Ajustes respecto de la fórmula original:
+   - Un envío ya demorado (estado `DEMORADO` o entrega planificada vencida)
+     tiene probabilidad 1 (base `YA_DEMORADO`).
+   - "Incidentes abiertos" se toma como sin resolver (`ABIERTO` o
+     `EN_TRATAMIENTO`), igual que en los demás reportes.
+   - Se guarda una predicción vigente por envío (reemplaza la anterior) en
+     `PrediccionesRiesgo`. No se modela riesgo climático: la clase legada
+     `PrediccionRiesgo` queda sin uso.
+   - El reporte B2 muestra los patrones cliente -> país (al menos 2 entregas
+     y tasa >= 50 %) y las predicciones guardadas cruzadas con el estado
+     actual del envío en PostgreSQL.
+8. ~~**Reporte parametrizado facturable**: B1 con `solicitud_reporte`,
+   `Reportes`, factura y débito.~~ Completado el 2026-11-05:
+   `SolicitudReporteService`, `GeneradorReportesFacturables`,
+   `JdbcSolicitudReporteRepository`, `MongoReporteRepository` y
+   `JdbcFinanzasRepository.facturarReporte`.
+   - Tipos con tarifa fija: `OPERATIVO_ENVIOS` (150), `GASTO_MENSUAL` (50) y
+     `PREDICTIVO_ATRASOS` (200). El reporte siempre se restringe al cliente
+     que lo paga.
+   - Orden sin sagas: generación en memoria -> solicitud PENDIENTE ->
+     documento en MongoDB -> factura + débito + GENERADO en una transacción.
+     Una falla deja la solicitud en ERROR; si falla la facturación, el
+     documento queda en MongoDB sin factura (se informa).
+   - Un reporte sin datos no se registra ni se factura.
+   - La factura de un reporte no tiene `id_envio`; su detalle lleva el
+     concepto con el ID de la solicitud.
+9. ~~**Pruebas**:~~ Hechas en cada paso (72 pruebas, todas en verde con
+   `-DrunIntegrationTests=true`). Detalle original: unitarias de la fórmula de predicción, del z-score y de la
    combinación Mongo+PG (con mapas en memoria); integración opt-in
    (`-DrunIntegrationTests=true`) que valide cada reporte contra los seeds.
-10. **Documentación**: actualizar `contexto.md`, `README.md` y el estado de la
+10. ~~**Documentación**:~~ Actualizada en cada paso. Detalle original: actualizar `contexto.md`, `README.md` y el estado de la
     sección 4 en `condiciones_necesarias_para_promocionar.md`.

@@ -252,8 +252,11 @@ no duplica el registro. Neo4j se actualiza únicamente después de confirmar
 PostgreSQL. Las operaciones de consulta, pago y cierre están disponibles
 mediante `FinanzasService`.
 
-La solicitud de reportes no forma parte todavía del menú financiero. Se
-implementará junto con el módulo de analítica, reportes y predicciones.
+La solicitud de reportes facturables está en el menú financiero (`[6]` y `[7]`)
+y en el de Analítica (`[14]` y `[15]`): genera el reporte del cliente, lo guarda
+en MongoDB (`Reportes`), registra la solicitud en `solicitud_reporte` y emite
+la factura con su débito en la cuenta corriente. Tarifas fijas: operativo de
+envíos 150, gasto mensual 50 y predictivo de atrasos 200.
 
 El plan de implementación del módulo de Monitoreo, IoT y Seguimiento está
 documentado en

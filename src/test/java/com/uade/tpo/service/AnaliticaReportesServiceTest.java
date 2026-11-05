@@ -150,5 +150,15 @@ class AnaliticaReportesServiceTest {
         public java.util.Map<String, String> tiposDeContenedor(java.util.Collection<String> ids) {
             return java.util.Map.of();
         }
+
+        @Override
+        public List<com.uade.tpo.model.dto.analitica.TramoCompletado> tramosCompletados(PeriodoConsulta periodo) {
+            return List.of();
+        }
+
+        @Override
+        public List<com.uade.tpo.model.dto.analitica.HistorialAtraso> historialAtrasos() {
+            return List.of();
+        }
     }
 }

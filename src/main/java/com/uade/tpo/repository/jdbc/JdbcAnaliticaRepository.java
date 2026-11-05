@@ -6,10 +6,12 @@ import com.uade.tpo.model.dto.analitica.CostoTransporte;
 import com.uade.tpo.model.dto.analitica.EnvioResumen;
 import com.uade.tpo.model.dto.analitica.FiltroEnvios;
 import com.uade.tpo.model.dto.analitica.GastoMensualCliente;
+import com.uade.tpo.model.dto.analitica.HistorialAtraso;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
 import com.uade.tpo.model.dto.analitica.RankingClienteVolumen;
 import com.uade.tpo.model.dto.analitica.TiempoEnvioCliente;
 import com.uade.tpo.model.dto.analitica.TiempoPromedioEntrega;
+import com.uade.tpo.model.dto.analitica.TramoCompletado;
 import com.uade.tpo.repository.AnaliticaRepository;
 import com.uade.tpo.repository.RepositoryException;
 
@@ -213,6 +215,52 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
         queryConIds("SELECT id_contenedor, tipo FROM contenedor WHERE id_contenedor = ANY(?)", idsContenedor,
                 r -> result.put(r.getString("id_contenedor"), r.getString("tipo")));
         return result;
+    }
+
+    @Override
+    public List<TramoCompletado> tramosCompletados(PeriodoConsulta periodo) {
+        String sql = """
+                SELECT t.id_tramo, t.id_envio, t.medio_transporte,
+                       t.id_operador_logistico, o.razon_social AS operador,
+                       t.id_proveedor, p.razon_social AS proveedor,
+                       t.fecha_salida_real, t.fecha_llegada_real, t.fecha_llegada_estimada, t.costo,
+                       CASE
+                           WHEN t.fecha_llegada_estimada IS NULL THEN 0
+                           ELSE GREATEST(0, %s)
+                       END AS dias_demora
+                FROM tramo t
+                LEFT JOIN tercero o ON o.id_tercero = t.id_operador_logistico
+                LEFT JOIN tercero p ON p.id_tercero = t.id_proveedor
+                WHERE t.fecha_salida_real IS NOT NULL
+                  AND t.fecha_llegada_real IS NOT NULL
+                  AND %s
+                ORDER BY t.fecha_llegada_real, t.id_tramo
+                """.formatted(String.format(DIAS, "t.fecha_llegada_real", "t.fecha_llegada_estimada"),
+                EN_PERIODO.formatted("t.fecha_llegada_real"));
+        return query(sql, periodo(periodo), r -> new TramoCompletado(r.getString("id_tramo"),
+                r.getString("id_envio"), r.getString("medio_transporte"),
+                (Integer) r.getObject("id_operador_logistico"), r.getString("operador"),
+                (Integer) r.getObject("id_proveedor"), r.getString("proveedor"),
+                fecha(r.getTimestamp("fecha_salida_real")), fecha(r.getTimestamp("fecha_llegada_real")),
+                fecha(r.getTimestamp("fecha_llegada_estimada")), r.getBigDecimal("costo"),
+                r.getBigDecimal("dias_demora")));
+    }
+
+    @Override
+    public List<HistorialAtraso> historialAtrasos() {
+        String sql = """
+                SELECT e.destino_pais, e.id_cliente, c.razon_social, COUNT(*) AS entregados,
+                       COUNT(*) FILTER (WHERE e.fecha_entrega_real > e.fecha_entrega_planificada) AS atrasados
+                FROM envio e
+                JOIN cliente c ON c.id_cliente = e.id_cliente
+                WHERE e.estado = 'ENTREGADO'
+                  AND e.fecha_entrega_real IS NOT NULL
+                  AND e.fecha_entrega_planificada IS NOT NULL
+                GROUP BY e.destino_pais, e.id_cliente, c.razon_social
+                ORDER BY e.destino_pais, e.id_cliente
+                """;
+        return query(sql, List.of(), r -> new HistorialAtraso(r.getString("destino_pais"), r.getInt("id_cliente"),
+                r.getString("razon_social"), r.getLong("entregados"), r.getLong("atrasados")));
     }
 
     private static EnvioResumen mapEnvio(ResultSet r) throws SQLException {

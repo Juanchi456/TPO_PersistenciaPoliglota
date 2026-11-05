@@ -5,6 +5,7 @@ import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
 import com.uade.tpo.config.DatabaseConnectionManager;
 import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
+import com.uade.tpo.model.dto.analitica.IncidenteFechado;
 import com.uade.tpo.model.dto.analitica.LecturaAnomala;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
 import com.uade.tpo.repository.RepositoryException;
@@ -119,6 +120,28 @@ public class MongoTelemetriaAnaliticaRepository implements TelemetriaAnaliticaRe
             return result;
         } catch (MongoException ex) {
             throw new RepositoryException("No se pudieron consultar las alertas", ex);
+        }
+    }
+
+    @Override
+    public List<IncidenteFechado> incidentesConFecha(Collection<String> idsEnvio) {
+        List<IncidenteFechado> result = new ArrayList<>();
+        if (idsEnvio.isEmpty()) {
+            return result;
+        }
+        try {
+            for (Document row : database.get().getCollection("Incidentes")
+                    .find(Filters.in("id_envio", idsEnvio))
+                    .projection(new Document("id_incidente", 1).append("id_envio", 1)
+                            .append("fecha_inicio", 1).append("severidad", 1))) {
+                Date fecha = row.getDate("fecha_inicio");
+                result.add(new IncidenteFechado(row.getString("id_incidente"), row.getString("id_envio"),
+                        fecha == null ? null : LocalDateTime.ofInstant(fecha.toInstant(), ZoneOffset.UTC),
+                        row.getString("severidad")));
+            }
+            return result;
+        } catch (MongoException ex) {
+            throw new RepositoryException("No se pudieron consultar las fechas de los incidentes", ex);
         }
     }
 

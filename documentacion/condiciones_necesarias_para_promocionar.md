@@ -22,7 +22,7 @@
 ## 2. Cuentas Corrientes, Facturación y Finanzas
 * **Cuenta Corriente - Facturación y Cobros (clientes):**
   la cuenta cte del cliente cambia cuando un cliente me contrata un servicio
-  * Solicitud de reportes (pendiente; se implementará con Analítica, Reportes y Predicciones)
+  * Solicitud de reportes (implementada: reportes parametrizados facturables)
   gasto por mes, etc.
   * Facturación automática
   cuando yo genero un envío (la operación principal de negocio) pasara lo siguiente:
@@ -61,8 +61,11 @@ de PostgreSQL:
 * consulta y gestión de cuentas corrientes y movimientos;
 * cierre mensual idempotente por proveedor y período, con el total adeudado a
   todos los proveedores;
-* solicitud de reportes: pendiente hasta implementar el módulo de analítica,
-  reportes y predicciones.
+* solicitud de reportes facturables: el cliente solicita un reporte
+  parametrizado (operativo de envíos por país, gasto mensual o predictivo de
+  atrasos); se registra en `solicitud_reporte`, el contenido se guarda en
+  MongoDB (`Reportes`) y se emite la factura con su débito en la cuenta
+  corriente del cliente.
 
 La proyección en Neo4j se realiza después de confirmar esa transacción. Si
 falla la facturación o una cuenta corriente, el envío tampoco se confirma.
@@ -158,6 +161,28 @@ falla la facturación o una cuenta corriente, el envío tampoco se confirma.
   * Reporte analítico de Promedio de incidentes por país / estado / cliente
   * Reporte analítico de Tiempos promedio de entrega
   * Reporte analítico de Costos por tipo de transporte
+
+### Estado de implementación
+
+Implementado en el menú `[6] Analitica, reportes y predicciones` (detalle en
+`plan_analitica_reportes.md`), con datos históricos de
+`scripts/seed-analitica.ps1`:
+
+| Requisito | Opción | Motores |
+|---|---|---|
+| Ranking de rutas con mayor cantidad de incidentes | [2] | PostgreSQL + MongoDB |
+| Ranking de clientes por volumen transportado | [1] | PostgreSQL |
+| Predicción de atrasos (predicción fija) | [6] y [7] | PostgreSQL + MongoDB |
+| Red de relaciones entre clientes, operadores y envíos | [4] | Neo4j |
+| Análisis histórico de desempeño | [5] | PostgreSQL + MongoDB |
+| Detección de anomalías de temperatura | [3] | MongoDB + PostgreSQL |
+| Reportes operativos y analíticos parametrizados (facturables) | [14] y [15] | PostgreSQL + MongoDB |
+| Reportes de análisis predictivos (atrasos y riesgos) | [7] | MongoDB + PostgreSQL |
+| Reporte de envíos (país - estado - cliente - demorados - incidentes abiertos) | [8] | PostgreSQL + MongoDB |
+| Tiempos máximos y mínimos de envío por cliente | [9] | PostgreSQL |
+| Promedio de incidentes por país / estado / cliente | [11] | PostgreSQL + MongoDB |
+| Tiempos promedio de entrega | [10] | PostgreSQL |
+| Costos por tipo de transporte | [12] | PostgreSQL |
 
 ## 5. Comunicación
 * Servicio de Mensajería con las partes (Cliente - Proveedores - Operadores Logísticos)

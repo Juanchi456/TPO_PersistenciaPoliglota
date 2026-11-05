@@ -3,12 +3,17 @@ package com.uade.tpo.service;
 import com.uade.tpo.model.dto.analitica.AnomaliaTemperatura;
 import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
 import com.uade.tpo.model.dto.analitica.CriterioVolumen;
+import com.uade.tpo.model.dto.analitica.DesempenoTercero;
 import com.uade.tpo.model.dto.analitica.EnvioResumen;
 import com.uade.tpo.model.dto.analitica.FiltroEnvios;
+import com.uade.tpo.model.dto.analitica.IncidenteFechado;
 import com.uade.tpo.model.dto.analitica.LecturaAnomala;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
 import com.uade.tpo.model.dto.analitica.RankingClienteVolumen;
 import com.uade.tpo.model.dto.analitica.RankingRutaIncidentes;
+import com.uade.tpo.model.dto.analitica.ResultadoDesempeno;
+import com.uade.tpo.model.dto.analitica.RolTercero;
+import com.uade.tpo.model.dto.analitica.TramoCompletado;
 import com.uade.tpo.repository.AnaliticaRepository;
 import com.uade.tpo.repository.TelemetriaAnaliticaRepository;
 import com.uade.tpo.repository.jdbc.JdbcAnaliticaRepository;
@@ -16,6 +21,7 @@ import com.uade.tpo.repository.mongo.MongoTelemetriaAnaliticaRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -147,6 +153,106 @@ public class AnaliticaService {
                         .reversed()
                         .thenComparing(a -> a.lectura().idLectura()))
                 .toList();
+    }
+
+    /**
+     * Análisis histórico de desempeño de operadores logísticos y proveedores.
+     * 1) PostgreSQL: tramos con salida y llegada reales en el período (por llegada real).
+     * 2) MongoDB: incidentes de los envíos de esos tramos, con su fecha de inicio.
+     * 3) En memoria: cada incidente se atribuye al tramo de su envío cuya ventana
+     *    [salida real, llegada real] contiene la fecha de inicio, y cuenta para el
+     *    operador y el proveedor de ese tramo.
+     *
+     * @param rol    rol a analizar; nulo = ambos
+     * @param porMes true = una fila por tercero y mes de llegada; false = total del período
+     */
+    public ResultadoDesempeno desempenoHistorico(PeriodoConsulta periodo, RolTercero rol, boolean porMes) {
+        List<TramoCompletado> tramos = repository.tramosCompletados(periodo);
+        if (tramos.isEmpty()) {
+            return new ResultadoDesempeno(List.of(), 0);
+        }
+        Set<String> idsEnvio = tramos.stream().map(TramoCompletado::idEnvio).collect(Collectors.toSet());
+        List<IncidenteFechado> incidentes = telemetria().incidentesConFecha(idsEnvio);
+
+        Map<String, List<TramoCompletado>> tramosPorEnvio = tramos.stream()
+                .collect(Collectors.groupingBy(TramoCompletado::idEnvio));
+        Map<String, Long> incidentesPorTramo = new java.util.HashMap<>();
+        long sinTramo = 0;
+        for (IncidenteFechado incidente : incidentes) {
+            TramoCompletado tramo = tramosPorEnvio.getOrDefault(incidente.idEnvio(), List.of()).stream()
+                    .filter(t -> t.contiene(incidente.fechaInicio()))
+                    .min(Comparator.comparing(TramoCompletado::salidaReal))
+                    .orElse(null);
+            if (tramo == null) {
+                sinTramo++;
+            } else {
+                incidentesPorTramo.merge(tramo.idTramo(), 1L, Long::sum);
+            }
+        }
+
+        Map<String, Acumulado> acumulados = new LinkedHashMap<>();
+        for (TramoCompletado tramo : tramos) {
+            String periodoFila = porMes ? YearMonth.from(tramo.llegadaReal()).toString() : "TOTAL";
+            long incidentesTramo = incidentesPorTramo.getOrDefault(tramo.idTramo(), 0L);
+            if ((rol == null || rol == RolTercero.OPERADOR_LOGISTICO) && tramo.idOperador() != null) {
+                acumulados.computeIfAbsent(RolTercero.OPERADOR_LOGISTICO + "|" + tramo.idOperador() + "|" + periodoFila,
+                        k -> new Acumulado(tramo.idOperador(), tramo.operador(), RolTercero.OPERADOR_LOGISTICO, periodoFila))
+                        .sumar(tramo, incidentesTramo);
+            }
+            if ((rol == null || rol == RolTercero.PROVEEDOR) && tramo.idProveedor() != null) {
+                acumulados.computeIfAbsent(RolTercero.PROVEEDOR + "|" + tramo.idProveedor() + "|" + periodoFila,
+                        k -> new Acumulado(tramo.idProveedor(), tramo.proveedor(), RolTercero.PROVEEDOR, periodoFila))
+                        .sumar(tramo, incidentesTramo);
+            }
+        }
+        Comparator<DesempenoTercero> orden = porMes
+                ? Comparator.comparing(DesempenoTercero::rol).thenComparingInt(DesempenoTercero::idTercero)
+                        .thenComparing(DesempenoTercero::periodo)
+                : Comparator.comparing(DesempenoTercero::rol)
+                        .thenComparing(DesempenoTercero::porcentajeATiempo, Comparator.reverseOrder())
+                        .thenComparing(DesempenoTercero::demoraPromedioDias)
+                        .thenComparing(DesempenoTercero::incidentesPorTramo)
+                        .thenComparingInt(DesempenoTercero::idTercero);
+        List<DesempenoTercero> filas = acumulados.values().stream().map(Acumulado::fila).sorted(orden).toList();
+        return new ResultadoDesempeno(filas, sinTramo);
+    }
+
+    /** Totales parciales de un tercero en un período durante la agregación. */
+    private static final class Acumulado {
+        private final int idTercero;
+        private final String nombre;
+        private final RolTercero rol;
+        private final String periodo;
+        private long tramos;
+        private long aTiempo;
+        private BigDecimal demora = BigDecimal.ZERO;
+        private BigDecimal costo = BigDecimal.ZERO;
+        private long incidentes;
+
+        private Acumulado(int idTercero, String nombre, RolTercero rol, String periodo) {
+            this.idTercero = idTercero;
+            this.nombre = nombre == null ? "Tercero " + idTercero : nombre;
+            this.rol = rol;
+            this.periodo = periodo;
+        }
+
+        private void sumar(TramoCompletado tramo, long incidentesTramo) {
+            tramos++;
+            if (tramo.aTiempo()) {
+                aTiempo++;
+            }
+            demora = demora.add(tramo.diasDemora() == null ? BigDecimal.ZERO : tramo.diasDemora());
+            costo = costo.add(tramo.costo() == null ? BigDecimal.ZERO : tramo.costo());
+            incidentes += incidentesTramo;
+        }
+
+        private DesempenoTercero fila() {
+            BigDecimal porcentaje = BigDecimal.valueOf(aTiempo * 100L)
+                    .divide(BigDecimal.valueOf(tramos), 1, RoundingMode.HALF_UP);
+            BigDecimal demoraPromedio = demora.divide(BigDecimal.valueOf(tramos), 2, RoundingMode.HALF_UP);
+            return new DesempenoTercero(idTercero, nombre, rol, periodo, tramos, aTiempo, porcentaje,
+                    demoraPromedio, costo, incidentes, promedio(incidentes, tramos));
+        }
     }
 
     static BigDecimal promedio(long cantidad, long envios) {

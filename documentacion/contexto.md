@@ -559,39 +559,56 @@ Esto deja preparada la base para consultas cross-db complejas sin duplicar toda
 la información relacional en MongoDB. La implementación de reportes, analítica
 agregada y predicciones queda deliberadamente postergada.
 
-## Analítica, Reportes y Predicciones (en curso)
+## Analítica, Reportes y Predicciones
 
 Plan detallado en `plan_analitica_reportes.md`. Menú principal `[6]`:
 
 ```text
 ANALISIS
-[1] Ranking de clientes por volumen transportado            (PostgreSQL)
-[2] Ranking de rutas con mas incidentes                     (PostgreSQL + MongoDB)
-[3] Deteccion de anomalias de temperatura                   (MongoDB + PostgreSQL)
+[1]  Ranking de clientes por volumen transportado            (PostgreSQL)
+[2]  Ranking de rutas con mas incidentes                     (PostgreSQL + MongoDB)
+[3]  Deteccion de anomalias de temperatura                   (MongoDB + PostgreSQL)
+[4]  Red de relaciones clientes - operadores - envios        (Neo4j)
+[5]  Desempeno historico de operadores y proveedores         (PostgreSQL + MongoDB)
+[6]  Prediccion de atrasos: calcular y guardar               (PostgreSQL + MongoDB)
 REPORTES
-[4] Envios por pais, estado, cliente, demoras e incidentes  (PostgreSQL + MongoDB)
-[5] Tiempos maximos y minimos de envio por cliente          (PostgreSQL)
-[6] Tiempos promedio de entrega                             (PostgreSQL)
-[7] Promedio de incidentes por pais / estado / cliente      (PostgreSQL + MongoDB)
-[8] Costos por tipo de transporte                           (PostgreSQL)
-[9] Gasto mensual por cliente                               (PostgreSQL)
+[7]  Reporte predictivo de atrasos y riesgos                 (MongoDB + PostgreSQL)
+[8]  Envios por pais, estado, cliente, demoras e incidentes  (PostgreSQL + MongoDB)
+[9]  Tiempos maximos y minimos de envio por cliente          (PostgreSQL)
+[10] Tiempos promedio de entrega                             (PostgreSQL)
+[11] Promedio de incidentes por pais / estado / cliente      (PostgreSQL + MongoDB)
+[12] Costos por tipo de transporte                           (PostgreSQL)
+[13] Gasto mensual por cliente                               (PostgreSQL)
+REPORTES FACTURABLES
+[14] Solicitar reporte facturable a un cliente               (PostgreSQL + MongoDB)
+[15] Solicitudes y reportes generados                        (PostgreSQL + MongoDB)
 ```
 
 Todos aceptan un período opcional. Los reportes cross-db consultan un motor
 después del otro y combinan en memoria (sin eventos). Archivos principales:
 `AnaliticaService.java`, `ReportesService.java`, `JdbcAnaliticaRepository.java`,
-`MongoTelemetriaAnaliticaRepository.java` y los DTOs de `model/dto/analitica`.
-Pruebas: `AnaliticaReportesServiceTest` y `AnaliticaCrossDbServiceTest`
-(unitarias, con repositorios falsos) y `AnaliticaIntegrationTest` (requiere
-`seed-analitica.ps1`).
+`MongoTelemetriaAnaliticaRepository.java`, `RedRelacionesService.java`,
+`Neo4jRedRelacionesRepositoryImpl.java`, `PrediccionService.java`,
+`MongoPrediccionRepository.java`, `SolicitudReporteService.java`,
+`GeneradorReportesFacturables.java`, `JdbcSolicitudReporteRepository.java`,
+`MongoReporteRepository.java` y los DTOs de `model/dto/analitica`.
+Pruebas unitarias (con repositorios falsos): `AnaliticaReportesServiceTest`,
+`AnaliticaCrossDbServiceTest`, `RedRelacionesServiceTest`,
+`PrediccionServiceTest` y `SolicitudReporteServiceTest`. Pruebas de integración (requieren
+`seed-analitica.ps1`): `AnaliticaIntegrationTest`,
+`RedRelacionesIntegrationTest`, `PrediccionIntegrationTest` y
+`SolicitudReporteIntegrationTest` (revierte la factura que crea).
 
-Pendiente: red de relaciones (Neo4j), desempeño histórico, predicción de
-atrasos y reporte parametrizado facturable.
+El reporte facturable sigue el orden: generación (solo lecturas) ->
+`solicitud_reporte` PENDIENTE (PostgreSQL) -> documento en `Reportes`
+(MongoDB) -> factura, débito y solicitud GENERADO en una transacción de
+PostgreSQL. Si MongoDB o la facturación fallan, la solicitud queda en ERROR.
+Un reporte sin datos no se registra ni se factura.
 
 ## Pendientes o posibles mejoras
 
 1. Implementar Analítica, Reportes y Predicciones según
-   `plan_analitica_reportes.md` (pasos 1 a 4 completados el 2026-11-04). Deberá combinar MongoDB con
+   `plan_analitica_reportes.md` (pasos 1 a 8 completados al 2026-11-05). Deberá combinar MongoDB con
    PostgreSQL para obtener métricas por cliente, país, estado, envío, ruta,
    sensor y contenedor.
 2. Completar mensajería con clientes, proveedores y operadores.
@@ -622,5 +639,5 @@ Set-Location 'C:\Proyectos UADE\TPO Ing Datos II'
 6. Mantener Neo4j como proyección.
 7. No imprimir ni copiar credenciales del archivo `.env`.
 8. Antes de cambiar la lógica de negocio, revisar la documentación funcional y confirmar si el cambio afecta el alcance del proyecto.
-9. La solicitud de reportes queda deliberadamente pendiente hasta el módulo de
-   Analítica, Reportes y Predicciones.
+9. La solicitud de reportes facturables está implementada en
+   `SolicitudReporteService` (menú Analítica `[14]`/`[15]` y Finanzas `[6]`/`[7]`).

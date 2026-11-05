@@ -1,6 +1,7 @@
 package com.uade.tpo.repository;
 
 import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
+import com.uade.tpo.model.dto.analitica.IncidenteFechado;
 import com.uade.tpo.model.dto.analitica.LecturaAnomala;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
 
@@ -27,4 +28,7 @@ public interface TelemetriaAnaliticaRepository {
 
     /** Subconjunto de lecturas que ya generaron una alerta por regla. */
     Set<String> lecturasConAlerta(Collection<String> idsLectura);
+
+    /** Incidentes de los envíos indicados con su fecha de inicio, para atribuirlos a tramos. */
+    java.util.List<IncidenteFechado> incidentesConFecha(Collection<String> idsEnvio);
 }

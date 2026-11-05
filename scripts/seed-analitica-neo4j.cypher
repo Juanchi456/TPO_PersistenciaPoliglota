@@ -19,8 +19,10 @@ UNWIND [
   {id: 9003, razon: 'Cliente de Prueba Logistica 3', cuit: '20-90010003-5', email: 'cliente.test.3@logistica.local'},
   {id: 9004, razon: 'Cliente de Prueba Logistica 4', cuit: '20-90010004-4', email: 'cliente.test.4@logistica.local'}
 ] AS dato
+// ON CREATE: igual que seed-analitica.sql (ON CONFLICT DO NOTHING), no pisa
+// los datos de maestros que ya existen y pudieron modificarse desde la terminal.
 MERGE (c:Cliente {id_cliente: dato.id})
-SET c.razon_social = dato.razon, c.cuit = dato.cuit, c.email = dato.email,
+ON CREATE SET c.razon_social = dato.razon, c.cuit = dato.cuit, c.email = dato.email,
     c.pais = 'Argentina', c.estado = 'ACTIVO';
 
 UNWIND [
@@ -33,7 +35,7 @@ UNWIND [
   {id: 9107, razon: 'Ferrocarril de Carga Test', cuit: '30-91070001-3', rol: 'PROVEEDOR'}
 ] AS dato
 MERGE (t:Tercero {id_tercero: dato.id})
-SET t.razon_social = dato.razon, t.cuit = dato.cuit, t.tipo_persona = 'JURIDICA',
+ON CREATE SET t.razon_social = dato.razon, t.cuit = dato.cuit, t.tipo_persona = 'JURIDICA',
     t.pais = 'Argentina', t.estado = 'ACTIVO';
 
 UNWIND [

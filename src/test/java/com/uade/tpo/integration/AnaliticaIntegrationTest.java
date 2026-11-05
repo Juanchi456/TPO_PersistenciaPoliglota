@@ -3,11 +3,14 @@ package com.uade.tpo.integration;
 import com.uade.tpo.config.DatabaseConnectionManager;
 import com.uade.tpo.model.dto.analitica.AgrupacionTiempo;
 import com.uade.tpo.model.dto.analitica.AnomaliaTemperatura;
+import com.uade.tpo.model.dto.analitica.DesempenoTercero;
 import com.uade.tpo.model.dto.analitica.DimensionIncidentes;
 import com.uade.tpo.model.dto.analitica.FiltroEnvios;
 import com.uade.tpo.model.dto.analitica.PromedioIncidentes;
 import com.uade.tpo.model.dto.analitica.RankingRutaIncidentes;
 import com.uade.tpo.model.dto.analitica.ReporteEnvioFila;
+import com.uade.tpo.model.dto.analitica.ResultadoDesempeno;
+import com.uade.tpo.model.dto.analitica.RolTercero;
 import com.uade.tpo.model.dto.analitica.CostoTransporte;
 import com.uade.tpo.model.dto.analitica.CriterioVolumen;
 import com.uade.tpo.model.dto.analitica.GastoMensualCliente;
@@ -159,6 +162,22 @@ class AnaliticaIntegrationTest {
         PromedioIncidentes chile = porPais.stream().filter(p -> p.grupo().equals("Chile")).findFirst().orElseThrow();
         assertTrue(portugal.promedioPorEnvio().compareTo(chile.promedioPorEnvio()) > 0);
         assertTrue(portugal.promedioPorEnvio().compareTo(BigDecimal.ONE) >= 0);
+    }
+
+    @Test
+    void desempenoMuestraQueElOperadorMaritimo9104ConcentraDemorasEIncidentes() {
+        ResultadoDesempeno resultado = analitica.desempenoHistorico(HISTORICO, RolTercero.OPERADOR_LOGISTICO, false);
+        DesempenoTercero maritimo = operador(resultado, 9104);
+        DesempenoTercero terrestre = operador(resultado, 9102);
+        assertTrue(maritimo.porcentajeATiempo().compareTo(terrestre.porcentajeATiempo()) < 0);
+        assertTrue(maritimo.demoraPromedioDias().compareTo(terrestre.demoraPromedioDias()) > 0);
+        assertTrue(maritimo.incidentes() >= 5, "los incidentes de puerto ocurren en tramos marítimos");
+        assertEquals(RolTercero.OPERADOR_LOGISTICO, resultado.filas().get(0).rol());
+        assertNotEquals(9104, resultado.filas().get(0).idTercero(), "el peor operador no encabeza el ranking");
+    }
+
+    private static DesempenoTercero operador(ResultadoDesempeno resultado, int id) {
+        return resultado.filas().stream().filter(d -> d.idTercero() == id).findFirst().orElseThrow();
     }
 
     private static RankingClienteVolumen fila(List<RankingClienteVolumen> ranking, int cliente) {

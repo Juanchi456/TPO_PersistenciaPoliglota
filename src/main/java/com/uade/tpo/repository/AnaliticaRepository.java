@@ -5,10 +5,12 @@ import com.uade.tpo.model.dto.analitica.CostoTransporte;
 import com.uade.tpo.model.dto.analitica.EnvioResumen;
 import com.uade.tpo.model.dto.analitica.FiltroEnvios;
 import com.uade.tpo.model.dto.analitica.GastoMensualCliente;
+import com.uade.tpo.model.dto.analitica.HistorialAtraso;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
 import com.uade.tpo.model.dto.analitica.RankingClienteVolumen;
 import com.uade.tpo.model.dto.analitica.TiempoEnvioCliente;
 import com.uade.tpo.model.dto.analitica.TiempoPromedioEntrega;
+import com.uade.tpo.model.dto.analitica.TramoCompletado;
 
 import java.util.Collection;
 import java.util.List;
@@ -47,4 +49,10 @@ public interface AnaliticaRepository {
 
     /** Tipo de contenedor (REFRIGERADO, SECO, ...) por ID de contenedor. */
     Map<String, String> tiposDeContenedor(Collection<String> idsContenedor);
+
+    /** Tramos con salida y llegada reales cuya llegada real cae en el período. */
+    List<TramoCompletado> tramosCompletados(PeriodoConsulta periodo);
+
+    /** Envíos entregados (con fechas real y planificada) y atrasados, por país de destino y cliente. */
+    List<HistorialAtraso> historialAtrasos();
 }

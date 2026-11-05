@@ -39,6 +39,24 @@ import com.uade.tpo.service.AbmReglasMonitoreoService;
 import com.uade.tpo.service.MonitoreoService;
 import com.uade.tpo.service.AnaliticaService;
 import com.uade.tpo.service.ReportesService;
+import com.uade.tpo.service.RedRelacionesService;
+import com.uade.tpo.service.PrediccionService;
+import com.uade.tpo.service.SolicitudReporteService;
+import com.uade.tpo.model.dto.analitica.ContenidoReporte;
+import com.uade.tpo.model.dto.analitica.ParametrosReporte;
+import com.uade.tpo.model.dto.analitica.ReporteGenerado;
+import com.uade.tpo.model.dto.analitica.SolicitudReporteResumen;
+import com.uade.tpo.model.dto.analitica.TipoReporteFacturable;
+import com.uade.tpo.model.dto.analitica.HistorialAtraso;
+import com.uade.tpo.model.dto.analitica.NivelRiesgo;
+import com.uade.tpo.model.dto.analitica.PrediccionAtraso;
+import com.uade.tpo.model.dto.analitica.ReportePrediccionFila;
+import com.uade.tpo.model.dto.analitica.ClientesConectados;
+import com.uade.tpo.model.dto.analitica.DesempenoTercero;
+import com.uade.tpo.model.dto.analitica.ResultadoDesempeno;
+import com.uade.tpo.model.dto.analitica.RelacionClienteTercero;
+import com.uade.tpo.model.dto.analitica.RolTercero;
+import com.uade.tpo.model.dto.analitica.VinculoRed;
 import com.uade.tpo.model.dto.analitica.AgrupacionTiempo;
 import com.uade.tpo.model.dto.analitica.AnomaliaTemperatura;
 import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
@@ -80,6 +98,9 @@ public class MenuPrincipal {
             FinanzasService finanzas = new FinanzasService();
             AnaliticaService analitica = new AnaliticaService();
             ReportesService reportes = new ReportesService();
+            RedRelacionesService red = new RedRelacionesService();
+            PrediccionService prediccion = new PrediccionService();
+            SolicitudReporteService solicitudesReporte = new SolicitudReporteService();
             boolean salir = false;
             while (!salir) {
                 mostrarOpciones();
@@ -89,9 +110,9 @@ public class MenuPrincipal {
                         case "1" -> verificarConexiones();
                         case "2" -> mostrarConfiguracion();
                         case "3" -> menuAbm(scanner, abm, envios, generarEnvios, contenedores);
-                        case "4" -> menuFinanzas(scanner, finanzas);
+                        case "4" -> menuFinanzas(scanner, finanzas, solicitudesReporte);
                         case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas, monitoreo);
-                        case "6" -> menuAnalitica(scanner, analitica, reportes);
+                        case "6" -> menuAnalitica(scanner, analitica, reportes, red, prediccion, solicitudesReporte);
                         case "0" -> salir = true;
                         default -> ConsoleUtils.printError("Opcion no valida.");
                     }
@@ -105,33 +126,48 @@ public class MenuPrincipal {
         }
     }
 
-    private void menuAnalitica(Scanner scanner, AnaliticaService analitica, ReportesService reportes) {
+    private void menuAnalitica(Scanner scanner, AnaliticaService analitica, ReportesService reportes,
+                               RedRelacionesService red, PrediccionService prediccion,
+                               SolicitudReporteService solicitudesReporte) {
         boolean volver = false;
         while (!volver) {
             ConsoleUtils.printHeader("ANALITICA, REPORTES Y PREDICCIONES");
             System.out.println(" ANALISIS\n"
-                    + " [1] Ranking de clientes por volumen transportado          (PostgreSQL)\n"
-                    + " [2] Ranking de rutas con mas incidentes                   (PostgreSQL + MongoDB)\n"
-                    + " [3] Deteccion de anomalias de temperatura                 (MongoDB + PostgreSQL)\n"
+                    + " [1]  Ranking de clientes por volumen transportado          (PostgreSQL)\n"
+                    + " [2]  Ranking de rutas con mas incidentes                   (PostgreSQL + MongoDB)\n"
+                    + " [3]  Deteccion de anomalias de temperatura                 (MongoDB + PostgreSQL)\n"
+                    + " [4]  Red de relaciones clientes - operadores - envios      (Neo4j)\n"
+                    + " [5]  Desempeno historico de operadores y proveedores       (PostgreSQL + MongoDB)\n"
+                    + " [6]  Prediccion de atrasos: calcular y guardar             (PostgreSQL + MongoDB)\n"
                     + " REPORTES\n"
-                    + " [4] Envios por pais, estado, cliente, demoras e incidentes (PostgreSQL + MongoDB)\n"
-                    + " [5] Tiempos maximos y minimos de envio por cliente        (PostgreSQL)\n"
-                    + " [6] Tiempos promedio de entrega                           (PostgreSQL)\n"
-                    + " [7] Promedio de incidentes por pais / estado / cliente    (PostgreSQL + MongoDB)\n"
-                    + " [8] Costos por tipo de transporte                         (PostgreSQL)\n"
-                    + " [9] Gasto mensual por cliente                             (PostgreSQL)\n"
-                    + " [0] Volver");
+                    + " [7]  Reporte predictivo de atrasos y riesgos               (MongoDB + PostgreSQL)\n"
+                    + " [8]  Envios por pais, estado, cliente, demoras e incidentes (PostgreSQL + MongoDB)\n"
+                    + " [9]  Tiempos maximos y minimos de envio por cliente        (PostgreSQL)\n"
+                    + " [10] Tiempos promedio de entrega                           (PostgreSQL)\n"
+                    + " [11] Promedio de incidentes por pais / estado / cliente    (PostgreSQL + MongoDB)\n"
+                    + " [12] Costos por tipo de transporte                         (PostgreSQL)\n"
+                    + " [13] Gasto mensual por cliente                             (PostgreSQL)\n"
+                    + " REPORTES FACTURABLES\n"
+                    + " [14] Solicitar reporte facturable a un cliente             (PostgreSQL + MongoDB)\n"
+                    + " [15] Solicitudes y reportes generados                      (PostgreSQL + MongoDB)\n"
+                    + " [0]  Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
                     case "1" -> reporteRankingClientes(scanner, analitica);
                     case "2" -> reporteRankingRutas(scanner, analitica);
                     case "3" -> reporteAnomaliasTemperatura(scanner, analitica);
-                    case "4" -> reporteEnvios(scanner, reportes);
-                    case "5" -> reporteTiemposPorCliente(scanner, reportes);
-                    case "6" -> reporteTiemposPromedio(scanner, reportes);
-                    case "7" -> reportePromedioIncidentes(scanner, reportes);
-                    case "8" -> reporteCostosTransporte(scanner, reportes);
-                    case "9" -> reporteGastoMensual(scanner, reportes);
+                    case "4" -> menuRedRelaciones(scanner, red);
+                    case "5" -> reporteDesempeno(scanner, analitica);
+                    case "6" -> calcularPredicciones(prediccion);
+                    case "7" -> reportePredictivo(scanner, prediccion);
+                    case "8" -> reporteEnvios(scanner, reportes);
+                    case "9" -> reporteTiemposPorCliente(scanner, reportes);
+                    case "10" -> reporteTiemposPromedio(scanner, reportes);
+                    case "11" -> reportePromedioIncidentes(scanner, reportes);
+                    case "12" -> reporteCostosTransporte(scanner, reportes);
+                    case "13" -> reporteGastoMensual(scanner, reportes);
+                    case "14" -> solicitarReporteFacturable(scanner, solicitudesReporte);
+                    case "15" -> menuSolicitudesReportes(scanner, solicitudesReporte);
                     case "0" -> volver = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
@@ -213,6 +249,242 @@ public class MenuPrincipal {
         filas.forEach(r -> totales.merge(r.idCliente(), r.total() == null ? BigDecimal.ZERO : r.total(), BigDecimal::add));
         totales.forEach((cliente, total) ->
                 System.out.println("  Total del cliente " + cliente + ": " + total.toPlainString()));
+    }
+
+    private void menuRedRelaciones(Scanner scanner, RedRelacionesService red) {
+        boolean volver = false;
+        while (!volver) {
+            ConsoleUtils.printSubHeader("RED DE RELACIONES (Neo4j)");
+            System.out.println(" [1] Operadores y proveedores de un cliente\n"
+                    + " [2] Clientes de un operador o proveedor\n"
+                    + " [3] Mapa completo cliente -> operadores y proveedores\n"
+                    + " [4] Clientes conectados por operadores o proveedores en comun\n"
+                    + " [0] Volver");
+            try {
+                switch (read(scanner, "Seleccione una opcion: ")) {
+                    case "1" -> {
+                        int idCliente = readInt(scanner, "ID cliente: ");
+                        boolean cancelados = readSiNo(scanner, "¿Incluir envíos cancelados? [s/N]: ");
+                        imprimirVinculos("TERCEROS DEL CLIENTE " + idCliente, "Tercero",
+                                red.tercerosDeCliente(idCliente, cancelados));
+                    }
+                    case "2" -> {
+                        int idTercero = readInt(scanner, "ID operador o proveedor: ");
+                        boolean cancelados = readSiNo(scanner, "¿Incluir envíos cancelados? [s/N]: ");
+                        imprimirVinculos("CLIENTES DEL TERCERO " + idTercero, "Cliente",
+                                red.clientesDeTercero(idTercero, cancelados));
+                    }
+                    case "3" -> imprimirMapaRed(red.mapaPorCliente(
+                            readSiNo(scanner, "¿Incluir envíos cancelados? [s/N]: ")));
+                    case "4" -> {
+                        RolTercero rol = RolTercero.valueOf(chooseValue(scanner, "Conectar por",
+                                values(RolTercero.values()), "OPERADOR_LOGISTICO"));
+                        boolean cancelados = readSiNo(scanner, "¿Incluir envíos cancelados? [s/N]: ");
+                        List<ClientesConectados> pares = red.clientesConectados(rol, cancelados);
+                        ConsoleUtils.printSubHeader("CLIENTES CONECTADOS POR " + rol.etiqueta().toUpperCase()
+                                + " EN COMUN");
+                        ConsoleUtils.printTable(List.of("Cliente A", "Cliente B", "En común", rol.etiqueta() + "(es)"),
+                                pares.stream().map(c -> fila(c.idClienteA() + " - " + c.clienteA(),
+                                        c.idClienteB() + " - " + c.clienteB(),
+                                        String.valueOf(c.tercerosEnComun().size()),
+                                        String.join(", ", c.tercerosEnComun()))).toList());
+                        System.out.println("  Camino: Cliente -> Envio -> Tramo -> Tercero <- Tramo <- Envio <- Cliente.");
+                    }
+                    case "0" -> volver = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+            }
+        }
+    }
+
+    private void imprimirVinculos(String titulo, String columna, List<VinculoRed> vinculos) {
+        ConsoleUtils.printSubHeader(titulo);
+        if (vinculos.isEmpty()) {
+            ConsoleUtils.printInfo("No hay relaciones en Neo4j para ese ID. Verifique el ID o que el envío esté proyectado.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of(columna, "Rol", "Envíos", "Tramos", "Envíos compartidos"),
+                vinculos.stream().map(v -> fila(v.id() + " - " + v.nombre(), v.rol().etiqueta(),
+                        String.valueOf(v.envios()), String.valueOf(v.tramos()),
+                        String.join(", ", v.idsEnvio()))).toList());
+    }
+
+    private void imprimirMapaRed(Map<String, List<RelacionClienteTercero>> mapa) {
+        ConsoleUtils.printSubHeader("MAPA DE LA RED: CLIENTE -> OPERADORES Y PROVEEDORES");
+        if (mapa.isEmpty()) {
+            ConsoleUtils.printInfo("No hay envíos con tramos proyectados en Neo4j.");
+            return;
+        }
+        mapa.forEach((cliente, relaciones) -> {
+            System.out.println("  " + cliente);
+            for (RolTercero rol : RolTercero.values()) {
+                String terceros = relaciones.stream().filter(r -> r.rol() == rol)
+                        .map(r -> r.idTercero() + " - " + r.tercero() + " (" + r.envios() + " env.)")
+                        .collect(java.util.stream.Collectors.joining(", "));
+                if (!terceros.isEmpty()) {
+                    System.out.println("     " + rol.etiqueta() + ": " + terceros);
+                }
+            }
+        });
+    }
+
+    private void solicitarReporteFacturable(Scanner scanner, SolicitudReporteService servicio) {
+        ConsoleUtils.printSubHeader("SOLICITUD DE REPORTE FACTURABLE");
+        List<String> tipos = values(TipoReporteFacturable.values());
+        for (TipoReporteFacturable t : TipoReporteFacturable.values()) {
+            System.out.println("  " + t.name() + ": " + t.descripcion() + " | tarifa " + t.tarifa().toPlainString());
+        }
+        TipoReporteFacturable tipo = TipoReporteFacturable.valueOf(chooseValue(scanner, "Tipo de reporte", tipos, null));
+        int idCliente = readInt(scanner, "ID cliente (se reporta y se factura a este cliente): ");
+        PeriodoConsulta periodo = tipo == TipoReporteFacturable.PREDICTIVO_ATRASOS ? PeriodoConsulta.completo()
+                : readPeriodo(scanner, tipo == TipoReporteFacturable.GASTO_MENSUAL
+                ? "fecha de emisión de la factura" : "fecha de creación del envío");
+        String pais = tipo == TipoReporteFacturable.GASTO_MENSUAL ? null
+                : read(scanner, "País de destino (vacío = todos): ", null);
+        Integer idUsuario = readNullableInt(scanner, "ID usuario solicitante (vacío = ninguno): ", null);
+        if (!readSiNo(scanner, "Se facturarán " + tipo.tarifa().toPlainString() + " al cliente " + idCliente
+                + ". ¿Confirmar? [s/N]: ")) {
+            ConsoleUtils.printInfo("Solicitud cancelada. No se registró ni se facturó nada.");
+            return;
+        }
+        SolicitudReporteService.Resultado resultado = servicio.solicitar(idUsuario, tipo,
+                new ParametrosReporte(idCliente, periodo, pais));
+        imprimirReporte(resultado.reporte());
+        ConsoleUtils.printSuccess("Solicitud " + resultado.idSolicitud() + " GENERADA. Reporte "
+                + resultado.reporte().idReporte() + " guardado en MongoDB. Factura " + resultado.factura().idFactura()
+                + " del " + resultado.factura().fechaEmision() + " por " + resultado.factura().importe().toPlainString()
+                + " debitada en la cuenta corriente del cliente.");
+    }
+
+    private void menuSolicitudesReportes(Scanner scanner, SolicitudReporteService servicio) {
+        boolean volver = false;
+        while (!volver) {
+            ConsoleUtils.printSubHeader("SOLICITUDES Y REPORTES GENERADOS");
+            System.out.println(" [1] Listar solicitudes\n [2] Ver un reporte generado\n [0] Volver");
+            try {
+                switch (read(scanner, "Seleccione una opcion: ")) {
+                    case "1" -> {
+                        Integer idCliente = readNullableInt(scanner, "ID cliente (vacío = todos): ", null);
+                        List<SolicitudReporteResumen> lista = servicio.listar(idCliente);
+                        ConsoleUtils.printTable(List.of("Solicitud", "Fecha", "Cliente", "Tipo", "Estado", "Costo",
+                                        "Factura", "Reporte (MongoDB)"),
+                                lista.stream().map(r -> fila(r.solicitud().idSolicitud(),
+                                        r.solicitud().fechaSolicitud().toString().replace('T', ' '),
+                                        r.solicitud().idCliente() + " - " + r.razonSocial(),
+                                        r.solicitud().tipoReporte(), r.solicitud().estado(),
+                                        texto(r.solicitud().costo()),
+                                        r.solicitud().idFactura() == null ? null : r.solicitud().idFactura()
+                                                + " (" + r.solicitud().fechaEmisionFactura() + ")",
+                                        r.solicitud().idReporte())).toList());
+                    }
+                    case "2" -> {
+                        String id = read(scanner, "ID de reporte o de solicitud: ");
+                        servicio.verReporte(id).ifPresentOrElse(this::imprimirReporte,
+                                () -> ConsoleUtils.printInfo("No hay un reporte guardado con ese ID."));
+                    }
+                    case "0" -> volver = true;
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+            }
+        }
+    }
+
+    private void imprimirReporte(ReporteGenerado reporte) {
+        ContenidoReporte c = reporte.contenido();
+        ConsoleUtils.printSubHeader(c.titulo().toUpperCase() + " | " + reporte.idReporte());
+        System.out.println("  Cliente: " + reporte.idCliente() + " | Solicitud: " + reporte.idSolicitud()
+                + " | Generado (UTC): " + reporte.fechaGeneracion().toString().replace('T', ' ')
+                + " | Costo: " + reporte.costo().toPlainString());
+        System.out.println("  Parámetros: " + reporte.parametros());
+        ConsoleUtils.printTable(c.columnas(), c.filas());
+        c.resumen().forEach((clave, valor) -> System.out.println("  " + clave + ": " + valor));
+    }
+
+    private void calcularPredicciones(PrediccionService prediccion) {
+        List<PrediccionAtraso> calculadas = prediccion.calcularYGuardar();
+        ConsoleUtils.printSubHeader("PREDICCION DE ATRASOS (modelo " + PrediccionAtraso.MODELO + ")");
+        imprimirPredicciones(calculadas.stream().map(p -> new ReportePrediccionFila(p, null)).toList(), false);
+        if (!calculadas.isEmpty()) {
+            ConsoleUtils.printSuccess(calculadas.size() + " predicción(es) guardada(s) en MongoDB (PrediccionesRiesgo).");
+        }
+        System.out.println("  probabilidad = 0,7 x tasa histórica de atraso (cliente+país, o país si hay menos de 2 casos)");
+        System.out.println("               + 0,3 x riesgo operativo (0,2 por incidente sin resolver, máx. 1).");
+        System.out.println("  Envíos ya demorados: probabilidad 1. Niveles: BAJO < 0,30 <= MEDIO < 0,60 <= ALTO.");
+    }
+
+    private void reportePredictivo(Scanner scanner, PrediccionService prediccion) {
+        List<String> niveles = new java.util.ArrayList<>(List.of("TODOS"));
+        niveles.addAll(values(NivelRiesgo.values()));
+        String nivel = chooseValue(scanner, "Nivel mínimo de riesgo", niveles, "TODOS");
+        boolean incluirTerminados = readSiNo(scanner, "¿Incluir envíos ya entregados o cancelados? [s/N]: ");
+
+        ConsoleUtils.printSubHeader("PATRONES DE ATRASO: CLIENTE -> PAIS (al menos 2 entregas, tasa >= 50%)");
+        List<HistorialAtraso> patrones = prediccion.patronesDeAtraso(2, new BigDecimal("0.50"));
+        ConsoleUtils.printTable(List.of("Cliente", "País de destino", "Entregados", "Atrasados", "Tasa"),
+                patrones.stream().map(h -> fila(h.idCliente() + " - " + h.razonSocial(), h.destinoPais(),
+                        String.valueOf(h.entregados()), String.valueOf(h.atrasados()),
+                        h.tasa().multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString() + "%")).toList());
+
+        List<ReportePrediccionFila> filas = prediccion.reportePredictivo(
+                "TODOS".equals(nivel) ? null : NivelRiesgo.valueOf(nivel), !incluirTerminados);
+        ConsoleUtils.printSubHeader("RIESGO DE ATRASO DE ENVIOS (predicciones guardadas)");
+        if (filas.isEmpty()) {
+            ConsoleUtils.printInfo("No hay predicciones guardadas para ese filtro. Use la opción [6] para calcularlas.");
+            return;
+        }
+        imprimirPredicciones(filas, true);
+    }
+
+    private void imprimirPredicciones(List<ReportePrediccionFila> filas, boolean conEstadoActual) {
+        List<String> columnas = new java.util.ArrayList<>(List.of("Envío", "Cliente", "Destino", "Base histórica",
+                "Casos", "Atrasos", "Riesgo hist.", "Incid. sin resolver", "Riesgo oper.", "Probabilidad", "Nivel"));
+        if (conEstadoActual) {
+            columnas.addAll(List.of("Estado actual", "Entrega plan.", "Calculada (UTC)"));
+        }
+        ConsoleUtils.printTable(columnas, filas.stream().map(f -> {
+            PrediccionAtraso p = f.prediccion();
+            List<String> celdas = new java.util.ArrayList<>(fila(p.idEnvio(),
+                    f.envio() == null ? String.valueOf(p.idCliente()) : p.idCliente() + " - " + f.envio().razonSocial(),
+                    p.destinoPais(), p.base().name(), String.valueOf(p.casosHistoricos()),
+                    String.valueOf(p.atrasosHistoricos()), texto(p.riesgoHistorico()),
+                    String.valueOf(p.incidentesSinResolver()), texto(p.riesgoOperativo()),
+                    texto(p.probabilidad()), p.nivel().name()));
+            if (conEstadoActual) {
+                celdas.add(f.envio() == null ? "(no existe)" : f.envio().estado());
+                celdas.add(f.envio() == null || f.envio().entregaPlanificada() == null ? null
+                        : f.envio().entregaPlanificada().toLocalDate().toString());
+                celdas.add(p.fechaCalculo().toString().replace('T', ' '));
+            }
+            return celdas;
+        }).toList());
+    }
+
+    private void reporteDesempeno(Scanner scanner, AnaliticaService analitica) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de llegada real del tramo");
+        List<String> roles = new java.util.ArrayList<>(List.of("AMBOS"));
+        roles.addAll(values(RolTercero.values()));
+        String rolElegido = chooseValue(scanner, "Rol", roles, "AMBOS");
+        RolTercero rol = "AMBOS".equals(rolElegido) ? null : RolTercero.valueOf(rolElegido);
+        boolean porMes = readSiNo(scanner, "¿Detallar por mes? [s/N]: ");
+        ResultadoDesempeno resultado = analitica.desempenoHistorico(periodo, rol, porMes);
+        ConsoleUtils.printSubHeader("DESEMPENO HISTORICO" + (rol == null ? "" : " DE " + rol.etiqueta().toUpperCase())
+                + (porMes ? " POR MES" : "") + " | " + periodo.descripcion());
+        ConsoleUtils.printTable(List.of("Tercero", "Rol", "Período", "Tramos", "A tiempo", "% a tiempo",
+                        "Demora prom. (días)", "Costo total", "Incidentes", "Incid./tramo"),
+                resultado.filas().stream().map(d -> fila(d.idTercero() + " - " + d.nombre(), d.rol().etiqueta(),
+                        d.periodo(), String.valueOf(d.tramos()), String.valueOf(d.tramosATiempo()),
+                        texto(d.porcentajeATiempo()) + "%", texto(d.demoraPromedioDias()), texto(d.costoTotal()),
+                        String.valueOf(d.incidentes()), texto(d.incidentesPorTramo()))).toList());
+        if (resultado.incidentesSinTramo() > 0) {
+            ConsoleUtils.printInfo(resultado.incidentesSinTramo() + " incidente(s) de estos envíos ocurrieron en tramos "
+                    + "todavía en curso, fuera del período o durante un transbordo, y no se atribuyen.");
+        }
+        System.out.println("  Un tramo está a tiempo si la llegada real no supera la estimada. Cada incidente se");
+        System.out.println("  atribuye al tramo de su envío en curso a la fecha del incidente (operador y proveedor).");
     }
 
     private void reporteRankingRutas(Scanner scanner, AnaliticaService analitica) {
@@ -324,13 +596,15 @@ public class MenuPrincipal {
         return value == null ? null : value.toPlainString();
     }
 
-    private void menuFinanzas(Scanner scanner, FinanzasService finanzas) {
+    private void menuFinanzas(Scanner scanner, FinanzasService finanzas,
+                              SolicitudReporteService solicitudesReporte) {
         boolean back = false;
         while (!back) {
             ConsoleUtils.printHeader("CUENTAS CORRIENTES Y FINANZAS");
             System.out.println(" [1] Listar cuentas corrientes\n [2] Ver mi cuenta corriente\n" +
                     " [3] Ver movimientos de una cuenta\n [4] Registrar pago a proveedor/operador\n" +
-                    " [5] Cierre mensual de proveedores\n [0] Volver");
+                    " [5] Cierre mensual de proveedores\n [6] Solicitud de reportes facturables\n"
+                    + " [7] Solicitudes y reportes generados\n [0] Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
                     case "1" -> finanzas.listarCuentasCorrientes().forEach(this::printCuenta);
@@ -359,6 +633,8 @@ public class MenuPrincipal {
                         LocalDate hasta = readDate(scanner, "Hasta (AAAA-MM-DD): ", null);
                         mostrarCierreMensualProveedores(finanzas, desde, hasta);
                     }
+                    case "6" -> solicitarReporteFacturable(scanner, solicitudesReporte);
+                    case "7" -> menuSolicitudesReportes(scanner, solicitudesReporte);
                     case "0" -> back = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
