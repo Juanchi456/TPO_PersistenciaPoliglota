@@ -11,6 +11,7 @@ import java.time.LocalDate;
 
 /** Servicios de consulta y operación de cuentas corrientes y pagos. */
 public class FinanzasService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FinanzasService.class);
     private final JdbcFinanzasRepository repository;
 
     public FinanzasService() {
@@ -27,6 +28,8 @@ public class FinanzasService {
 
     public void registrarPago(Pago pago) {
         repository.registrarPago(pago);
+        log.info("Pago registrado al tercero {}: {} ({}) el {}", pago.getIdTercero(), pago.getMonto(),
+                pago.getMedioPago(), pago.getFechaPago());
     }
 
     public List<MovimientoCuenta> listarMovimientos(int idCuenta) {
@@ -38,6 +41,8 @@ public class FinanzasService {
     }
 
     public List<CierreMensualProveedor> cerrarMesProveedores(LocalDate desde, LocalDate hasta) {
-        return repository.cerrarMesProveedores(desde, hasta);
+        List<CierreMensualProveedor> cierre = repository.cerrarMesProveedores(desde, hasta);
+        log.info("Cierre mensual de proveedores {} a {}: {} fila(s)", desde, hasta, cierre.size());
+        return cierre;
     }
 }

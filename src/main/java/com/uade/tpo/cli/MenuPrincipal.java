@@ -92,7 +92,9 @@ import java.util.List;
 import java.util.Scanner;
 
 public class MenuPrincipal {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MenuPrincipal.class);
     public void iniciar() {
+        log.info("Aplicación iniciada");
         mostrarBanner();
         verificarConexiones();
         try (Scanner scanner = new Scanner(System.in)) {
@@ -129,10 +131,10 @@ public class MenuPrincipal {
                         default -> ConsoleUtils.printError("Opcion no valida.");
                     }
                 } catch (RuntimeException e) {
-                    ConsoleUtils.printError(e.getMessage() == null ? "No se pudo completar la operacion." : e.getMessage());
+                    ConsoleUtils.printError(messageOf(e));
                 }
             }
-
+            log.info("Aplicación finalizada por el usuario");
         } finally {
             DatabaseConnectionManager.getInstance().close();
         }
@@ -664,7 +666,7 @@ public class MenuPrincipal {
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
             } catch (RuntimeException e) {
-                ConsoleUtils.printError(e.getMessage() == null ? "No se pudo completar la operacion." : e.getMessage());
+                ConsoleUtils.printError(messageOf(e));
             }
         }
     }
@@ -1472,7 +1474,17 @@ public class MenuPrincipal {
                 || answer.equalsIgnoreCase("si") || answer.equalsIgnoreCase("sí");
     }
 
+    /**
+     * Mensaje para mostrar al usuario. Además registra el error: los de validación o
+     * regla de negocio (IllegalArgumentException, IllegalStateException) como WARN sin
+     * traza; los demás (base de datos, errores inesperados) como ERROR con traza.
+     */
     private static String messageOf(RuntimeException error) {
+        if (error instanceof IllegalArgumentException || error instanceof IllegalStateException) {
+            log.warn("Operación rechazada: {}", error.getMessage());
+        } else {
+            log.error("Error al ejecutar la operación", error);
+        }
         return error.getMessage() == null ? "No se pudo completar la operación." : error.getMessage();
     }
 

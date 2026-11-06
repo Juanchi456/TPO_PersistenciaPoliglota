@@ -340,6 +340,23 @@ El esquema de PostgreSQL carga automáticamente reglas de prueba idempotentes de
 temperatura y humedad con umbrales compatibles con la simulación. Para una
 instalación existente se cargan con `.\scripts\migrate-postgres.ps1`.
 
+### Logs
+
+La aplicación registra con SLF4J + Logback (`src/main/resources/logback.xml`)
+en `logs/tpo.log`, con un archivo por día y 14 días de historia (la carpeta se
+cambia con `-Dlog.dir=...`). Por consola solo salen los errores, para no mezclar
+logs con el menú.
+
+- `INFO`: inicio y fin de la aplicación, y cada operación que escribe datos
+  (ABM de clientes, proveedores, operadores y usuarios; alta, modificación y
+  cancelación de envíos; pagos y cierre mensual; sesiones; mensajes y envíos
+  masivos; simulación IoT, alertas e incidentes).
+- `WARN`: operaciones rechazadas por validación o regla de negocio.
+- `ERROR`: fallas inesperadas o de base de datos, con la traza completa.
+
+Las pruebas usan `src/test/resources/logback-test.xml` y no escriben en
+`logs/`.
+
 ### Pruebas automatizadas
 
 Los usuarios solo pueden tener uno de estos roles:

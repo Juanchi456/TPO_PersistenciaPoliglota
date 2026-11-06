@@ -31,6 +31,7 @@ import java.util.UUID;
  */
 public class MensajeriaService {
     static final int LONGITUD_MAXIMA = 1000;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MensajeriaService.class);
 
     private final ClienteRepository clientes;
     private final ProveedorRepository proveedores;
@@ -79,6 +80,7 @@ public class MensajeriaService {
         MensajeChat mensaje = new MensajeChat(nuevoId("MSG-"), tipo, id, Direccion.ENVIADO, contenido,
                 LocalDateTime.now(clock).withNano(0));
         mensajes.guardar(mensaje);
+        log.info("Mensaje {} enviado a {} {}", mensaje.idMensaje(), tipo, id);
         return mensaje;
     }
 
@@ -103,7 +105,9 @@ public class MensajeriaService {
                 }
             }
         }
-        mensajes.guardarDifusion(nuevoId("DIF-"), lote);
+        String idDifusion = nuevoId("DIF-");
+        mensajes.guardarDifusion(idDifusion, lote);
+        log.info("Envío masivo {} a {}: {} destinatario(s)", idDifusion, tipos, lote.size());
         return lote;
     }
 

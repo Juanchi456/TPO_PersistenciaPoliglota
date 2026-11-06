@@ -19,6 +19,7 @@ import com.uade.tpo.repository.neo4j.Neo4jPartyProjectionRepositoryImpl;
  * como proyección. MongoDB no participa porque no es dueño de estos maestros.
  */
 public class AbmMaestrosService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AbmMaestrosService.class);
     private final ClienteRepository clientes;
     private final ProveedorRepository proveedores;
     private final OperadorLogisticoRepository operadores;
@@ -48,6 +49,7 @@ public class AbmMaestrosService {
         validateCliente(cliente);
         Cliente created = clientes.create(cliente);
         graph.upsertCliente(created);
+        log.info("Alta de cliente {}", created.getIdCliente());
         return created;
     }
 
@@ -55,12 +57,14 @@ public class AbmMaestrosService {
         validateCliente(cliente);
         Cliente updated = clientes.update(cliente);
         graph.upsertCliente(updated);
+        log.info("Modificación de cliente {}", updated.getIdCliente());
         return updated;
     }
 
     public void bajaCliente(Integer id) {
         clientes.delete(id);
         graph.deleteCliente(id);
+        log.info("Baja lógica de cliente {}", id);
     }
 
     public List<Cliente> listarClientes() {
@@ -71,6 +75,7 @@ public class AbmMaestrosService {
         validateTercero(proveedor);
         Tercero created = proveedores.create(withRole(proveedor, "PROVEEDOR"));
         graph.upsertTercero(created);
+        log.info("Alta de proveedor {}", created.idTercero());
         return created;
     }
 
@@ -78,12 +83,14 @@ public class AbmMaestrosService {
         validateTercero(proveedor);
         Tercero updated = proveedores.update(withRole(proveedor, "PROVEEDOR"));
         graph.upsertTercero(updated);
+        log.info("Modificación de proveedor {}", updated.idTercero());
         return updated;
     }
 
     public void bajaProveedor(Integer id) {
         proveedores.delete(id);
         graph.deleteTercero(id);
+        log.info("Baja lógica de proveedor {}", id);
     }
 
     public List<Tercero> listarProveedores() {
@@ -94,6 +101,7 @@ public class AbmMaestrosService {
         validateTercero(operador);
         Tercero created = operadores.create(withRole(operador, "OPERADOR_LOGISTICO"));
         graph.upsertTercero(created);
+        log.info("Alta de operador logístico {}", created.idTercero());
         return created;
     }
 
@@ -101,12 +109,14 @@ public class AbmMaestrosService {
         validateTercero(operador);
         Tercero updated = operadores.update(withRole(operador, "OPERADOR_LOGISTICO"));
         graph.upsertTercero(updated);
+        log.info("Modificación de operador logístico {}", updated.idTercero());
         return updated;
     }
 
     public void bajaOperador(Integer id) {
         operadores.delete(id);
         graph.deleteTercero(id);
+        log.info("Baja lógica de operador logístico {}", id);
     }
 
     public List<Tercero> listarOperadores() {
@@ -116,17 +126,22 @@ public class AbmMaestrosService {
     public Usuario altaUsuario(Usuario usuario) {
         Estado.fromValue(usuario.getEstado());
         RolUsuario.fromId(usuario.getIdRol());
-        return usuarios.create(usuario);
+        Usuario created = usuarios.create(usuario);
+        log.info("Alta de usuario {} con rol {}", created.getIdUsuario(), created.getIdRol());
+        return created;
     }
 
     public Usuario modificarUsuario(Usuario usuario) {
         Estado.fromValue(usuario.getEstado());
         RolUsuario.fromId(usuario.getIdRol());
-        return usuarios.update(usuario);
+        Usuario updated = usuarios.update(usuario);
+        log.info("Modificación de usuario {}", updated.getIdUsuario());
+        return updated;
     }
 
     public void bajaUsuario(Integer id) {
         usuarios.delete(id);
+        log.info("Baja lógica de usuario {}", id);
     }
 
     public List<Usuario> listarUsuarios() {

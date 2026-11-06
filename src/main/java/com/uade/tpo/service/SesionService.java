@@ -21,6 +21,7 @@ import java.util.List;
  */
 public class SesionService {
     public static final int HORAS_EXPIRACION_POR_DEFECTO = 8;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SesionService.class);
 
     private final SesionRepository sesiones;
     private final UsuarioRepository usuarios;
@@ -46,7 +47,9 @@ public class SesionService {
             throw new IllegalStateException("El usuario " + usuario.getIdUsuario()
                     + " ya tiene la sesión activa " + s.idSesion() + ". Ciérrela antes de iniciar otra.");
         });
-        return sesiones.abrir(usuario.getIdUsuario());
+        SesionDetalle abierta = sesiones.abrir(usuario.getIdUsuario());
+        log.info("Sesión {} iniciada por el usuario {}", abierta.idSesion(), abierta.idUsuario());
+        return abierta;
     }
 
     public List<SesionDetalle> sesionesActivas() {
@@ -64,16 +67,21 @@ public class SesionService {
         if (sesion.estado() != EstadoSesion.ACTIVA || !sesiones.cerrar(idSesion, EstadoSesion.CERRADA)) {
             throw new IllegalStateException("La sesión " + idSesion + " no está activa.");
         }
+        log.info("Sesión {} cerrada", idSesion);
         return sesiones.findById(idSesion).orElseThrow();
     }
 
     public int cerrarSesionesDeUsuario(int idUsuario) {
         usuarios.findById(idUsuario).orElseThrow(() -> new IllegalArgumentException("Usuario inexistente: " + idUsuario));
-        return sesiones.cerrarDeUsuario(idUsuario);
+        int cerradas = sesiones.cerrarDeUsuario(idUsuario);
+        log.info("{} sesión(es) del usuario {} cerrada(s)", cerradas, idUsuario);
+        return cerradas;
     }
 
     public int expirarSesiones(int horas) {
         if (horas < 1) throw new IllegalArgumentException("Las horas deben ser al menos 1.");
-        return sesiones.expirarIniciadasHaceMasDe(horas);
+        int expiradas = sesiones.expirarIniciadasHaceMasDe(horas);
+        log.info("{} sesión(es) con más de {} hora(s) expirada(s)", expiradas, horas);
+        return expiradas;
     }
 }

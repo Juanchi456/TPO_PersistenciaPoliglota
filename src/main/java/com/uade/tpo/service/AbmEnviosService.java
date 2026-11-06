@@ -12,6 +12,7 @@ import com.uade.tpo.repository.neo4j.Neo4jShipmentProjectionRepositoryImpl;
 import java.util.List;
 
 public class AbmEnviosService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AbmEnviosService.class);
     private final EnvioRepository shipments;
     private final Neo4jShipmentProjectionRepository graph;
     private final EnvioValidator validator;
@@ -47,6 +48,7 @@ public class AbmEnviosService {
         validator.validate(aggregate, true);
         EnvioAggregate updated = shipments.update(aggregate);
         graph.upsert(updated);
+        log.info("Envío {} modificado (estado {})", updated.envio().idEnvio(), updated.envio().estado());
         return updated;
     }
 
@@ -65,6 +67,7 @@ public class AbmEnviosService {
         }
         shipments.delete(idEnvio);
         graph.deactivate(idEnvio);
+        log.info("Envío {} cancelado", idEnvio);
     }
 
 }

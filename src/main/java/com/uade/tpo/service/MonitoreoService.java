@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.Set;
 
 public class MonitoreoService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MonitoreoService.class);
     private final MongoDatabase database;
     private final AbmReglasMonitoreoService reglas;
     private final AbmContenedoresService contenedores;
@@ -50,6 +51,9 @@ public class MonitoreoService {
                     incidentes += crearIncidente(lectura, alerta);
                 }
             }
+        }
+        if (alertas > 0 || incidentes > 0) {
+            log.info("Procesamiento de lecturas: {} alerta(s) y {} incidente(s) nuevos", alertas, incidentes);
         }
         return new ProcessingResult(alertas, incidentes);
     }
@@ -101,6 +105,7 @@ public class MonitoreoService {
         if (encontrados == 0) {
             throw new IllegalArgumentException("Incidente inexistente: " + idIncidente);
         }
+        log.info("Incidente {} pasó a {}", idIncidente, estado);
     }
 
     /**
@@ -124,6 +129,7 @@ public class MonitoreoService {
                     ? "Alerta inexistente: " + id
                     : "La alerta " + id + " no está activa (estado " + existente.getString("estado") + ")");
         }
+        log.info("Alerta {} resuelta", id);
     }
 
     public List<Document> posicionesGps(String idContenedor) {

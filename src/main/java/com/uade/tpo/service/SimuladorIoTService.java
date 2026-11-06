@@ -18,6 +18,7 @@ import java.util.UUID;
  * Genera lecturas reproducibles para probar el flujo IoT desde la terminal.
  */
 public class SimuladorIoTService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SimuladorIoTService.class);
     private final AbmContenedoresService contenedores;
     private final MongoDatabase database;
     private final MonitoreoService monitoreo;
@@ -66,6 +67,8 @@ public class SimuladorIoTService {
             MongoCollection<Document> collection = database.getCollection("LecturasIoT");
             collection.insertMany(lecturas);
         }
+        log.info("Simulación IoT: {} lectura(s) para {} sensor(es) activo(s) ({} ronda(s))",
+                lecturas.size(), sensoresActivos, cantidadRondas);
         MonitoreoService.ProcessingResult processing = monitoreo.procesarLecturas();
         return new SimulationResult(lecturas.size(), sensoresActivos,
                 processing.alertasGeneradas(), processing.incidentesGenerados());

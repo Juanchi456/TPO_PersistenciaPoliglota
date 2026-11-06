@@ -12,6 +12,7 @@ import com.uade.tpo.repository.neo4j.Neo4jShipmentProjectionRepositoryImpl;
  * recién después actualiza la proyección de Neo4j.</p>
  */
 public class GenerarEnvioService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GenerarEnvioService.class);
     private final EnvioRepository shipments;
     private final Neo4jShipmentProjectionRepository graph;
     private final EnvioValidator validator;
@@ -38,7 +39,11 @@ public class GenerarEnvioService {
     public EnvioAggregate ejecutar(EnvioAggregate aggregate) {
         validator.validate(aggregate, false);
         EnvioAggregate created = shipments.create(aggregate);
+        log.info("Envío {} generado para el cliente {}: {} tramo(s), costo {} (PostgreSQL + facturación)",
+                created.envio().idEnvio(), created.envio().idCliente(), created.tramos().size(),
+                created.envio().costoTotal());
         graph.upsert(created);
+        log.info("Envío {} proyectado en Neo4j", created.envio().idEnvio());
         return created;
     }
 }
