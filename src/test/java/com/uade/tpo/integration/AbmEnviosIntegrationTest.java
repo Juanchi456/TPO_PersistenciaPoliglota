@@ -111,7 +111,7 @@ class AbmEnviosIntegrationTest {
                 java.util.List.of(),
                 java.util.List.of(new EnvioContenedor(ID, containerId, now, null)),
                 java.util.List.of(),
-                java.util.List.of(new Tramo(segmentId, ID, 1, "CAMION", null, null,
+                java.util.List.of(new Tramo(segmentId, ID, 1, "CAMION", "Rosario", "Puerto de Rosario",
                         now, null, now.plusHours(5), null, "PENDIENTE", BigDecimal.TEN, null, null)));
 
         service.alta(aggregate);

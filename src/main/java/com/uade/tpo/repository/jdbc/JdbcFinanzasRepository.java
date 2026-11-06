@@ -138,67 +138,43 @@ public class JdbcFinanzasRepository {
         }
     }
 
+    /**
+     * Cierre mensual de proveedores: débitos, créditos y saldo pendiente de cada
+     * cuenta de proveedor en el período. Se calcula sobre movimiento_cuenta cada
+     * vez que se pide; no se guarda.
+     */
     public List<CierreMensualProveedor> cerrarMesProveedores(LocalDate desde, LocalDate hasta) {
         if (desde == null || hasta == null || hasta.isBefore(desde)) {
             throw new IllegalArgumentException("El período de cierre no es válido");
         }
-        try (Connection connection = connections.getPostgresConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                List<CierreMensualProveedor> result = new ArrayList<>();
-                try (PreparedStatement query = connection.prepareStatement("""
-                        SELECT COALESCE(cc.id_tercero, cc.id_cliente),
-                               COALESCE(SUM(CASE WHEN mc.tipo='DEBITO' THEN mc.importe ELSE 0 END), 0),
-                               COALESCE(SUM(CASE WHEN mc.tipo='CREDITO' THEN mc.importe ELSE 0 END), 0)
-                        FROM cuenta_corriente cc
-                        LEFT JOIN movimiento_cuenta mc
-                          ON mc.id_cuenta=cc.id_cuenta
-                         AND mc.fecha >= ?
-                         AND mc.fecha < (?::date + INTERVAL '1 day')
-                        WHERE cc.tipo_cuenta='PROVEEDOR'
-                        GROUP BY COALESCE(cc.id_tercero, cc.id_cliente)
-                        ORDER BY 1
-                        """)) {
-                    query.setObject(1, desde);
-                    query.setObject(2, hasta);
-                    try (ResultSet rows = query.executeQuery()) {
-                        while (rows.next()) {
-                            int tercero = rows.getInt(1);
-                            BigDecimal debitos = rows.getBigDecimal(2);
-                            BigDecimal creditos = rows.getBigDecimal(3);
-                            BigDecimal pendiente = debitos.subtract(creditos);
-                            try (PreparedStatement upsert = connection.prepareStatement("""
-                                    INSERT INTO cierre_mensual_proveedor
-                                        (id_tercero, periodo_desde, periodo_hasta,
-                                         total_debitos, total_creditos, saldo_pendiente, fecha_cierre)
-                                    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                                    ON CONFLICT (id_tercero, periodo_desde, periodo_hasta)
-                                    DO UPDATE SET total_debitos=EXCLUDED.total_debitos,
-                                                  total_creditos=EXCLUDED.total_creditos,
-                                                  saldo_pendiente=EXCLUDED.saldo_pendiente,
-                                                  fecha_cierre=CURRENT_TIMESTAMP
-                                    """)) {
-                                upsert.setInt(1, tercero);
-                                upsert.setObject(2, desde);
-                                upsert.setObject(3, hasta);
-                                upsert.setBigDecimal(4, debitos);
-                                upsert.setBigDecimal(5, creditos);
-                                upsert.setBigDecimal(6, pendiente);
-                                upsert.executeUpdate();
-                            }
-                            result.add(new CierreMensualProveedor(
-                                    tercero, desde, hasta, debitos, creditos, pendiente));
-                        }
-                    }
+        try (Connection connection = connections.getPostgresConnection();
+             PreparedStatement query = connection.prepareStatement("""
+                     SELECT COALESCE(cc.id_tercero, cc.id_cliente),
+                            COALESCE(SUM(CASE WHEN mc.tipo='DEBITO' THEN mc.importe ELSE 0 END), 0),
+                            COALESCE(SUM(CASE WHEN mc.tipo='CREDITO' THEN mc.importe ELSE 0 END), 0)
+                     FROM cuenta_corriente cc
+                     LEFT JOIN movimiento_cuenta mc
+                       ON mc.id_cuenta=cc.id_cuenta
+                      AND mc.fecha >= ?
+                      AND mc.fecha < (?::date + INTERVAL '1 day')
+                     WHERE cc.tipo_cuenta='PROVEEDOR'
+                     GROUP BY COALESCE(cc.id_tercero, cc.id_cliente)
+                     ORDER BY 1
+                     """)) {
+            query.setObject(1, desde);
+            query.setObject(2, hasta);
+            List<CierreMensualProveedor> result = new ArrayList<>();
+            try (ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    BigDecimal debitos = rows.getBigDecimal(2);
+                    BigDecimal creditos = rows.getBigDecimal(3);
+                    result.add(new CierreMensualProveedor(rows.getInt(1), desde, hasta,
+                            debitos, creditos, debitos.subtract(creditos)));
                 }
-                connection.commit();
-                return result;
-            } catch (SQLException | RuntimeException ex) {
-                connection.rollback();
-                throw ex;
             }
+            return result;
         } catch (SQLException ex) {
-            throw new RepositoryException("No se pudo cerrar el período de proveedores", ex);
+            throw new RepositoryException("No se pudo calcular el cierre de proveedores", ex);
         }
     }
 

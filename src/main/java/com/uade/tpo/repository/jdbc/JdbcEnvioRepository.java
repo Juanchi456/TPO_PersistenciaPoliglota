@@ -203,11 +203,12 @@ public class JdbcEnvioRepository implements EnvioRepository {
         }
         for (Tramo item : a.tramos()) {
             execute(c, """
-                    INSERT INTO tramo (id_tramo, id_envio, orden, medio_transporte, fecha_salida_planificada,
-                    fecha_salida_real, fecha_llegada_estimada, fecha_llegada_real, estado, costo,
-                    id_operador_logistico, id_proveedor)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO tramo (id_tramo, id_envio, orden, medio_transporte, origen, destino,
+                    fecha_salida_planificada, fecha_salida_real, fecha_llegada_estimada, fecha_llegada_real,
+                    estado, costo, id_operador_logistico, id_proveedor)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, item.idTramo(), item.idEnvio(), item.orden(), item.medioTransporte(),
+                    item.origen(), item.destino(),
                     timestamp(item.fechaSalidaPlanificada()), timestamp(item.fechaSalidaReal()),
                     timestamp(item.fechaLlegadaEstimada()), timestamp(item.fechaLlegadaReal()), item.estado(), item.costo(),
                     item.idOperadorLogistico(), item.idProveedor());
@@ -253,7 +254,8 @@ public class JdbcEnvioRepository implements EnvioRepository {
             s.setString(1, e.idEnvio());
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) segments.add(new Tramo(r.getString("id_tramo"), r.getString("id_envio"),
-                        r.getInt("orden"), r.getString("medio_transporte"), null, null,
+                        r.getInt("orden"), r.getString("medio_transporte"),
+                        r.getString("origen"), r.getString("destino"),
                         localDateTime(r.getTimestamp("fecha_salida_planificada")),
                         localDateTime(r.getTimestamp("fecha_salida_real")),
                         localDateTime(r.getTimestamp("fecha_llegada_estimada")),

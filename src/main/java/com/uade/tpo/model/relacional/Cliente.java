@@ -1,8 +1,8 @@
 package com.uade.tpo.model.relacional;
 
 /**
- * Entidad Cliente (Motor Relacional - PostgreSQL).
- * Almacena los datos maestros y fiscales de clientes corporativos.
+ * Cliente (Motor Relacional - PostgreSQL). Se guarda como un tercero con el
+ * rol comercial CLIENTE (tablas tercero y tercero_rol); idCliente = id_tercero.
  */
 public class Cliente {
     private Integer idCliente;
@@ -13,6 +13,7 @@ public class Cliente {
     private String direccion;
     private String pais;
     private String estado;
+    private String tipoPersona;
 
     public Cliente() {
     }
@@ -92,10 +93,19 @@ public class Cliente {
         this.estado = estado;
     }
 
+    public String getTipoPersona() {
+        return tipoPersona;
+    }
+
+    public void setTipoPersona(String tipoPersona) {
+        this.tipoPersona = tipoPersona;
+    }
+
     @Override
     public String toString() {
         return "Cliente{" +
                 "idCliente=" + idCliente +
+                ", tipoPersona='" + tipoPersona + '\'' +
                 ", razonSocial='" + razonSocial + '\'' +
                 ", cuit='" + cuit + '\'' +
                 ", email='" + email + '\'' +

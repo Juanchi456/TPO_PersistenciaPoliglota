@@ -160,5 +160,10 @@ class AnaliticaReportesServiceTest {
         public List<com.uade.tpo.model.dto.analitica.HistorialAtraso> historialAtrasos() {
             return List.of();
         }
+
+        @Override
+        public List<com.uade.tpo.model.dto.analitica.TramoEnvio> tramosDeEnvio(String idEnvio) {
+            return List.of();
+        }
     }
 }

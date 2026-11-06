@@ -13,14 +13,6 @@
 
 BEGIN;
 
-INSERT INTO cliente (id_cliente, razon_social, cuit, email, telefono, direccion, pais, estado)
-VALUES
-    (9001, 'Cliente de Prueba Logistica 1', '20-90010001-7', 'cliente.test.1@logistica.local', '11-4900-9001', 'Av. Cliente 9001', 'Argentina', 'ACTIVO'),
-    (9002, 'Cliente de Prueba Logistica 2', '20-90010002-6', 'cliente.test.2@logistica.local', '11-4900-9002', 'Av. Cliente 9002', 'Argentina', 'ACTIVO'),
-    (9003, 'Cliente de Prueba Logistica 3', '20-90010003-5', 'cliente.test.3@logistica.local', '11-4900-9003', 'Av. Cliente 9003', 'Argentina', 'ACTIVO'),
-    (9004, 'Cliente de Prueba Logistica 4', '20-90010004-4', 'cliente.test.4@logistica.local', '261-490-9004', 'Av. Cliente 9004', 'Argentina', 'ACTIVO')
-ON CONFLICT (id_cliente) DO NOTHING;
-
 INSERT INTO tercero (id_tercero, tipo_persona, razon_social, cuit, email, telefono, direccion, pais, estado)
 VALUES
     (9001, 'JURIDICA', 'Cliente de Prueba Logistica 1', '20-90010001-7', 'cliente.test.1@logistica.local', '11-4900-9001', 'Av. Cliente 9001', 'Argentina', 'ACTIVO'),
@@ -192,6 +184,63 @@ VALUES
     ('TEST-HIST-023-T1', 'TEST-HIST-023', 1, 'CAMION', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-06 00:00:00', NULL, 'EN_CURSO', 615.00, 9106, 9101),
     ('TEST-HIST-024-T1', 'TEST-HIST-024', 1, 'CAMION', TIMESTAMP '2026-05-27 00:00:00', NULL, TIMESTAMP '2026-05-28 00:00:00', NULL, 'CANCELADO', 480.00, 9102, 9101),
     ('TEST-HIST-024-T2', 'TEST-HIST-024', 2, 'AVION', TIMESTAMP '2026-05-29 00:00:00', NULL, TIMESTAMP '2026-05-30 00:00:00', NULL, 'CANCELADO', 3300.00, 9106, 9105);
+
+-- Los envíos EN_TRANSITO deben seguir en plazo cuando se carga la semilla: si su
+-- entrega planificada quedó a menos de 3 días de hoy, se corre (junto con la
+-- llegada estimada de sus tramos pendientes) hasta hoy + 3 días. Sin esto, con
+-- el paso del tiempo pasarían a "ya demorados" y cambiarían las predicciones.
+-- TEST-HIST-022 (DEMORADO) no se toca: su atraso es deliberado.
+WITH corrimiento AS (
+    SELECT id_envio,
+           ((CURRENT_DATE + 3) - fecha_entrega_planificada::date) * INTERVAL '1 day' AS dias
+    FROM envio
+    WHERE id_envio LIKE 'TEST-HIST-%' AND estado = 'EN_TRANSITO'
+      AND fecha_entrega_planificada::date < CURRENT_DATE + 3
+), envios_corridos AS (
+    UPDATE envio e SET fecha_entrega_planificada = e.fecha_entrega_planificada + c.dias
+    FROM corrimiento c WHERE e.id_envio = c.id_envio
+    RETURNING e.id_envio
+)
+UPDATE tramo t SET fecha_llegada_estimada = t.fecha_llegada_estimada + c.dias
+FROM corrimiento c
+WHERE t.id_envio = c.id_envio AND t.fecha_llegada_real IS NULL;
+
+-- Origen y destino de cada tramo, encadenados: el primero sale del origen del
+-- envío, el último llega a su destino y los intermedios pasan por el puerto,
+-- aeropuerto o estación correspondiente al cambio de medio de transporte.
+UPDATE tramo t
+SET origen = r.origen, destino = r.destino
+FROM (
+    SELECT id_tramo,
+           CASE WHEN orden = 1 THEN envio_origen
+                ELSE LAG(escala) OVER (PARTITION BY id_envio ORDER BY orden) END AS origen,
+           CASE WHEN orden = ultimo THEN envio_destino ELSE escala END AS destino
+    FROM (
+        SELECT t.id_tramo, t.id_envio, t.orden, e.origen AS envio_origen, e.destino AS envio_destino,
+               MAX(t.orden) OVER (PARTITION BY t.id_envio) AS ultimo,
+               CASE LEAD(t.medio_transporte) OVER (PARTITION BY t.id_envio ORDER BY t.orden)
+                   WHEN 'BARCO' THEN 'Puerto de ' || puerto_origen
+                   WHEN 'AVION' THEN 'Aeropuerto de ' || e.origen
+                   ELSE CASE t.medio_transporte
+                            WHEN 'BARCO' THEN 'Puerto de ' || puerto_destino
+                            WHEN 'AVION' THEN 'Aeropuerto de ' || e.destino
+                            WHEN 'TREN' THEN 'Estacion de ' || e.destino
+                            ELSE 'Deposito de ' || e.destino
+                        END
+               END AS escala
+        FROM tramo t
+        JOIN envio e ON e.id_envio = t.id_envio
+        -- Ciudades sin puerto: se usa el puerto más cercano.
+        CROSS JOIN LATERAL (SELECT
+            CASE e.origen WHEN 'Cordoba' THEN 'Rosario' WHEN 'Mendoza' THEN 'Buenos Aires' ELSE e.origen END
+                AS puerto_origen,
+            CASE e.destino WHEN 'Madrid' THEN 'Valencia' WHEN 'Paris' THEN 'Le Havre'
+                           WHEN 'Santiago' THEN 'Valparaiso' ELSE e.destino END
+                AS puerto_destino) p
+        WHERE t.id_envio LIKE 'TEST-HIST-%'
+    ) base
+) r
+WHERE r.id_tramo = t.id_tramo;
 
 -- Efectos financieros, iguales a JdbcFinanzasRepository.registrarGeneracion.
 -- Los envíos cancelados conservan su factura, como ocurre al cancelar desde la terminal.

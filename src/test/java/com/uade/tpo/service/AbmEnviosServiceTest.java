@@ -106,7 +106,7 @@ class AbmEnviosServiceTest {
         return new EnvioAggregate(shipment, List.of(container), List.of(),
                 List.of(new EnvioContenedor(id, container.idContenedor(), now, null)),
                 List.of(),
-                List.of(new Tramo("TRAMO-" + id, id, order, "CAMION", null, null,
+                List.of(new Tramo("TRAMO-" + id, id, order, "CAMION", "Rosario", "Puerto de Rosario",
                         now, null, now.plusHours(5), null, "PENDIENTE",
                         BigDecimal.valueOf(50), operator, supplier)));
     }

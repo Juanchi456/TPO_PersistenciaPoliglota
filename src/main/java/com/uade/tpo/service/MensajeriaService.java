@@ -17,9 +17,11 @@ import com.uade.tpo.repository.mongo.MongoMensajeRepository;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -69,6 +71,43 @@ public class MensajeriaService {
 
     /** Envía un mensaje a una parte activa y lo guarda en el historial. */
     public MensajeChat enviar(TipoParte tipo, int id, String texto) {
+        String contenido = validarTexto(texto);
+        Parte destinatario = parte(tipo, id);
+        if (!destinatario.activa()) {
+            throw new IllegalArgumentException(destinatario.descripcion() + " está inactivo");
+        }
+        MensajeChat mensaje = new MensajeChat(nuevoId("MSG-"), tipo, id, Direccion.ENVIADO, contenido,
+                LocalDateTime.now(clock).withNano(0));
+        mensajes.guardar(mensaje);
+        return mensaje;
+    }
+
+    /**
+     * Envío masivo: el mismo mensaje a todas las partes activas de los tipos indicados.
+     * 1) PostgreSQL: destinatarios activos. 2) MongoDB: un mensaje por destinatario en su
+     * conversación, todos con el mismo id_difusion, en una sola inserción.
+     *
+     * @return los mensajes guardados (vacío si no hay destinatarios activos)
+     */
+    public List<MensajeChat> enviarATodos(Set<TipoParte> tipos, String texto) {
+        String contenido = validarTexto(texto);
+        if (tipos == null || tipos.isEmpty()) {
+            throw new IllegalArgumentException("Debe elegir al menos un tipo de destinatario");
+        }
+        LocalDateTime fecha = LocalDateTime.now(clock).withNano(0);
+        List<MensajeChat> lote = new ArrayList<>();
+        for (TipoParte tipo : TipoParte.values()) {
+            if (tipos.contains(tipo)) {
+                for (Parte p : partesActivas(tipo)) {
+                    lote.add(new MensajeChat(nuevoId("MSG-"), tipo, p.id(), Direccion.ENVIADO, contenido, fecha));
+                }
+            }
+        }
+        mensajes.guardarDifusion(nuevoId("DIF-"), lote);
+        return lote;
+    }
+
+    private static String validarTexto(String texto) {
         String contenido = texto == null ? "" : texto.trim();
         if (contenido.isEmpty()) {
             throw new IllegalArgumentException("El mensaje no puede estar vacío");
@@ -76,14 +115,11 @@ public class MensajeriaService {
         if (contenido.length() > LONGITUD_MAXIMA) {
             throw new IllegalArgumentException("El mensaje no puede superar " + LONGITUD_MAXIMA + " caracteres");
         }
-        Parte destinatario = parte(tipo, id);
-        if (!destinatario.activa()) {
-            throw new IllegalArgumentException(destinatario.descripcion() + " está inactivo");
-        }
-        MensajeChat mensaje = new MensajeChat("MSG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
-                tipo, id, Direccion.ENVIADO, contenido, LocalDateTime.now(clock).withNano(0));
-        mensajes.guardar(mensaje);
-        return mensaje;
+        return contenido;
+    }
+
+    private static String nuevoId(String prefijo) {
+        return prefijo + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 
     /** Historial completo con una parte, en orden cronológico. */

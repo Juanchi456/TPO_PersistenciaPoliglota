@@ -11,6 +11,7 @@ import com.uade.tpo.model.dto.analitica.RankingClienteVolumen;
 import com.uade.tpo.model.dto.analitica.TiempoEnvioCliente;
 import com.uade.tpo.model.dto.analitica.TiempoPromedioEntrega;
 import com.uade.tpo.model.dto.analitica.TramoCompletado;
+import com.uade.tpo.model.dto.analitica.TramoEnvio;
 
 import java.util.Collection;
 import java.util.List;
@@ -55,4 +56,7 @@ public interface AnaliticaRepository {
 
     /** Envíos entregados (con fechas real y planificada) y atrasados, por país de destino y cliente. */
     List<HistorialAtraso> historialAtrasos();
+
+    /** Todos los tramos de un envío ordenados por número de orden (vacía si no tiene tramos). */
+    List<TramoEnvio> tramosDeEnvio(String idEnvio);
 }

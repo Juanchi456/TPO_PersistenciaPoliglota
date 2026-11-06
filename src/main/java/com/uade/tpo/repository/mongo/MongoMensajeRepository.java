@@ -35,17 +35,34 @@ public class MongoMensajeRepository implements MensajeRepository {
 
     @Override
     public void guardar(MensajeChat m) {
-        Document documento = new Document("id_mensaje", m.idMensaje())
+        try {
+            database.get().getCollection(COLECCION).insertOne(documento(m));
+        } catch (MongoException ex) {
+            throw new RepositoryException("No se pudo guardar el mensaje en MongoDB", ex);
+        }
+    }
+
+    @Override
+    public void guardarDifusion(String idDifusion, List<MensajeChat> mensajes) {
+        if (mensajes.isEmpty()) {
+            return;
+        }
+        List<Document> documentos = mensajes.stream()
+                .map(m -> documento(m).append("id_difusion", idDifusion)).toList();
+        try {
+            database.get().getCollection(COLECCION).insertMany(documentos);
+        } catch (MongoException ex) {
+            throw new RepositoryException("No se pudo guardar el envío masivo en MongoDB", ex);
+        }
+    }
+
+    private static Document documento(MensajeChat m) {
+        return new Document("id_mensaje", m.idMensaje())
                 .append("tipo_parte", m.tipoParte().name())
                 .append("id_parte", m.idParte())
                 .append("direccion", m.direccion().name())
                 .append("texto", m.texto())
                 .append("fecha", Date.from(m.fecha().toInstant(ZoneOffset.UTC)));
-        try {
-            database.get().getCollection(COLECCION).insertOne(documento);
-        } catch (MongoException ex) {
-            throw new RepositoryException("No se pudo guardar el mensaje en MongoDB", ex);
-        }
     }
 
     @Override

@@ -12,6 +12,7 @@ import com.uade.tpo.model.dto.analitica.RankingClienteVolumen;
 import com.uade.tpo.model.dto.analitica.TiempoEnvioCliente;
 import com.uade.tpo.model.dto.analitica.TiempoPromedioEntrega;
 import com.uade.tpo.model.dto.analitica.TramoCompletado;
+import com.uade.tpo.model.dto.analitica.TramoEnvio;
 import com.uade.tpo.repository.AnaliticaRepository;
 import com.uade.tpo.repository.RepositoryException;
 
@@ -66,7 +67,7 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
                        COALESCE(SUM(e.peso), 0) AS peso,
                        COALESCE(SUM(e.volumen), 0) AS volumen
                 FROM envio e
-                JOIN cliente c ON c.id_cliente = e.id_cliente
+                JOIN tercero c ON c.id_tercero = e.id_cliente
                 LEFT JOIN LATERAL (
                     SELECT COUNT(DISTINCT ec.id_contenedor) AS cantidad
                     FROM envio_contenedor ec
@@ -89,7 +90,7 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
                        (ARRAY_AGG(e.id_envio ORDER BY %1$s, e.id_envio))[1] AS mas_rapido,
                        (ARRAY_AGG(e.id_envio ORDER BY %1$s DESC, e.id_envio))[1] AS mas_lento
                 FROM envio e
-                JOIN cliente c ON c.id_cliente = e.id_cliente
+                JOIN tercero c ON c.id_tercero = e.id_cliente
                 WHERE %2$s
                   AND %3$s
                 GROUP BY e.id_cliente, c.razon_social
@@ -141,16 +142,16 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
     @Override
     public List<GastoMensualCliente> gastoMensualPorCliente(PeriodoConsulta periodo, Integer idCliente) {
         String sql = """
-                SELECT c.id_cliente, c.razon_social,
+                SELECT c.id_tercero AS id_cliente, c.razon_social,
                        TO_CHAR(f.fecha_emision, 'YYYY-MM') AS periodo,
                        COUNT(*) AS facturas, SUM(f.importe_total) AS total
                 FROM factura f
-                JOIN cliente c ON c.id_cliente = COALESCE(f.id_tercero, f.id_cliente)
+                JOIN tercero c ON c.id_tercero = COALESCE(f.id_tercero, f.id_cliente)
                 WHERE COALESCE(f.tipo_factura, 'EMITIDA') = 'EMITIDA'
                   AND %s
-                  AND (CAST(? AS INTEGER) IS NULL OR c.id_cliente = CAST(? AS INTEGER))
-                GROUP BY c.id_cliente, c.razon_social, TO_CHAR(f.fecha_emision, 'YYYY-MM')
-                ORDER BY c.id_cliente, periodo
+                  AND (CAST(? AS INTEGER) IS NULL OR c.id_tercero = CAST(? AS INTEGER))
+                GROUP BY c.id_tercero, c.razon_social, TO_CHAR(f.fecha_emision, 'YYYY-MM')
+                ORDER BY c.id_tercero, periodo
                 """.formatted(EN_PERIODO.formatted("f.fecha_emision"));
         return query(sql, conCliente(periodo(periodo), idCliente), r -> new GastoMensualCliente(r.getInt("id_cliente"),
                 r.getString("razon_social"), r.getString("periodo"), r.getLong("facturas"),
@@ -173,7 +174,7 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
                            THEN %s
                    END AS dias_atraso
             FROM envio e
-            JOIN cliente c ON c.id_cliente = e.id_cliente
+            JOIN tercero c ON c.id_tercero = e.id_cliente
             """.formatted(DEMORA, String.format(DIAS, "LOCALTIMESTAMP", "e.fecha_entrega_planificada"));
 
     @Override
@@ -252,7 +253,7 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
                 SELECT e.destino_pais, e.id_cliente, c.razon_social, COUNT(*) AS entregados,
                        COUNT(*) FILTER (WHERE e.fecha_entrega_real > e.fecha_entrega_planificada) AS atrasados
                 FROM envio e
-                JOIN cliente c ON c.id_cliente = e.id_cliente
+                JOIN tercero c ON c.id_tercero = e.id_cliente
                 WHERE e.estado = 'ENTREGADO'
                   AND e.fecha_entrega_real IS NOT NULL
                   AND e.fecha_entrega_planificada IS NOT NULL
@@ -261,6 +262,30 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
                 """;
         return query(sql, List.of(), r -> new HistorialAtraso(r.getString("destino_pais"), r.getInt("id_cliente"),
                 r.getString("razon_social"), r.getLong("entregados"), r.getLong("atrasados")));
+    }
+
+    @Override
+    public List<TramoEnvio> tramosDeEnvio(String idEnvio) {
+        String sql = """
+                SELECT t.id_tramo, t.orden, t.medio_transporte, t.origen, t.destino,
+                       t.id_operador_logistico, o.razon_social AS operador,
+                       t.id_proveedor, p.razon_social AS proveedor, t.estado,
+                       t.fecha_salida_planificada, t.fecha_salida_real,
+                       t.fecha_llegada_estimada, t.fecha_llegada_real, t.costo
+                FROM tramo t
+                LEFT JOIN tercero o ON o.id_tercero = t.id_operador_logistico
+                LEFT JOIN tercero p ON p.id_tercero = t.id_proveedor
+                WHERE t.id_envio = ?
+                ORDER BY t.orden, t.id_tramo
+                """;
+        return query(sql, List.of(new Parametro(idEnvio, Types.VARCHAR)), r -> new TramoEnvio(
+                r.getString("id_tramo"), r.getInt("orden"), r.getString("medio_transporte"),
+                r.getString("origen"), r.getString("destino"),
+                (Integer) r.getObject("id_operador_logistico"), r.getString("operador"),
+                (Integer) r.getObject("id_proveedor"), r.getString("proveedor"), r.getString("estado"),
+                fecha(r.getTimestamp("fecha_salida_planificada")), fecha(r.getTimestamp("fecha_salida_real")),
+                fecha(r.getTimestamp("fecha_llegada_estimada")), fecha(r.getTimestamp("fecha_llegada_real")),
+                r.getBigDecimal("costo")));
     }
 
     private static EnvioResumen mapEnvio(ResultSet r) throws SQLException {

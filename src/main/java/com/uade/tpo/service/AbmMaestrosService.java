@@ -45,14 +45,14 @@ public class AbmMaestrosService {
     }
 
     public Cliente altaCliente(Cliente cliente) {
-        Estado.fromValue(cliente.getEstado());
+        validateCliente(cliente);
         Cliente created = clientes.create(cliente);
         graph.upsertCliente(created);
         return created;
     }
 
     public Cliente modificarCliente(Cliente cliente) {
-        Estado.fromValue(cliente.getEstado());
+        validateCliente(cliente);
         Cliente updated = clientes.update(cliente);
         graph.upsertCliente(updated);
         return updated;
@@ -136,6 +136,11 @@ public class AbmMaestrosService {
     private static Tercero withRole(Tercero tercero, String role) {
         return new Tercero(tercero.idTercero(), tercero.tipoPersona(), tercero.razonSocial(), tercero.cuit(),
                 tercero.email(), tercero.telefono(), tercero.direccion(), tercero.pais(), tercero.estado());
+    }
+
+    private static void validateCliente(Cliente cliente) {
+        Estado.fromValue(cliente.getEstado());
+        if (cliente.getTipoPersona() != null) TipoPersona.fromValue(cliente.getTipoPersona());
     }
 
     private static void validateTercero(Tercero tercero) {

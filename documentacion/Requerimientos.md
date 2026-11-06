@@ -59,8 +59,8 @@ de PostgreSQL:
 * cuentas corrientes creadas automáticamente por tercero y tipo;
 * registro de pagos a proveedores u operadores como créditos;
 * consulta y gestión de cuentas corrientes y movimientos;
-* cierre mensual idempotente por proveedor y período, con el total adeudado a
-  todos los proveedores;
+* cierre mensual por proveedor y período, con el total adeudado a todos los
+  proveedores, calculado sobre los movimientos de cuenta (no se guarda);
 * solicitud de reportes facturables: retirada del alcance (2026-11-06).
 
 La proyección en Neo4j se realiza después de confirmar esa transacción. Si

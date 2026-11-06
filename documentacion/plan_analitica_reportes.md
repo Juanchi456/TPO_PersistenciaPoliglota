@@ -109,7 +109,8 @@ PG puro en A2, B4, B6, B7, B8 (correcto: son datos relacionales).
   6 `TIENE_TRAMO`) y el tercero 4 sin cliente.
 - **G13 – `tipo_persona = 'NATURAL'`.** El alta de clientes guarda
   `NATURAL`, que no pertenece a `TipoPersona` (`FISICA`, `JURIDICA`).
-  Pendiente; no afecta a los reportes.
+  **Resuelto el 2026-11-05** al unificar `cliente` en `tercero`: `NATURAL`
+  pasó a `FISICA` y hay un CHECK sobre `tercero.tipo_persona`.
 - **G14 – Zonas horarias mixtas.** El simulador resuelve envíos con hora UTC,
   mientras que las asignaciones creadas desde la terminal usan la hora local.
   Pendiente; afecta la atribución de lecturas cercanas a la asignación.

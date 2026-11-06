@@ -4,9 +4,11 @@ import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
 import com.uade.tpo.model.dto.analitica.IncidenteFechado;
 import com.uade.tpo.model.dto.analitica.LecturaAnomala;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
+import com.uade.tpo.model.dto.analitica.UbicacionGps;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -31,4 +33,7 @@ public interface TelemetriaAnaliticaRepository {
 
     /** Incidentes de los envíos indicados con su fecha de inicio, para atribuirlos a tramos. */
     java.util.List<IncidenteFechado> incidentesConFecha(Collection<String> idsEnvio);
+
+    /** Lectura GPS más reciente (con fecha y coordenadas) de un envío, si existe. */
+    Optional<UbicacionGps> ultimaUbicacion(String idEnvio);
 }

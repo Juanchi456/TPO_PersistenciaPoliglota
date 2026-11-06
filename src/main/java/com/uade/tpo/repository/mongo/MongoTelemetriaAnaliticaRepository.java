@@ -8,6 +8,7 @@ import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
 import com.uade.tpo.model.dto.analitica.IncidenteFechado;
 import com.uade.tpo.model.dto.analitica.LecturaAnomala;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
+import com.uade.tpo.model.dto.analitica.UbicacionGps;
 import com.uade.tpo.repository.RepositoryException;
 import com.uade.tpo.repository.TelemetriaAnaliticaRepository;
 import org.bson.Document;
@@ -22,6 +23,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -142,6 +144,33 @@ public class MongoTelemetriaAnaliticaRepository implements TelemetriaAnaliticaRe
             return result;
         } catch (MongoException ex) {
             throw new RepositoryException("No se pudieron consultar las fechas de los incidentes", ex);
+        }
+    }
+
+    @Override
+    public Optional<UbicacionGps> ultimaUbicacion(String idEnvio) {
+        try {
+            Document row = database.get().getCollection("LecturasIoT")
+                    .find(Filters.and(Filters.eq("id_envio", idEnvio), Filters.exists("posicion_gps")))
+                    .sort(new Document("fecha_y_hora", -1))
+                    .projection(new Document("fecha_y_hora", 1).append("posicion_gps", 1)
+                            .append("id_contenedor", 1).append("id_sensor", 1))
+                    .first();
+            if (row == null) {
+                return Optional.empty();
+            }
+            Document gps = row.get("posicion_gps", Document.class);
+            List<Number> coordenadas = gps == null ? null : gps.getList("coordinates", Number.class);
+            if (coordenadas == null || coordenadas.size() < 2) {
+                return Optional.empty();
+            }
+            Date fecha = row.getDate("fecha_y_hora");
+            return Optional.of(new UbicacionGps(
+                    fecha == null ? null : LocalDateTime.ofInstant(fecha.toInstant(), ZoneOffset.UTC),
+                    coordenadas.get(0).doubleValue(), coordenadas.get(1).doubleValue(),
+                    row.getString("id_contenedor"), row.getString("id_sensor")));
+        } catch (MongoException ex) {
+            throw new RepositoryException("No se pudo consultar la última posición GPS del envío", ex);
         }
     }
 

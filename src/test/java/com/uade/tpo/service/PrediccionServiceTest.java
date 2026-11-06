@@ -163,5 +163,7 @@ class PrediccionServiceTest {
         @Override public List<LecturaAnomala> anomaliasTemperatura(PeriodoConsulta p, double z, int min) { return List.of(); }
         @Override public Set<String> lecturasConAlerta(Collection<String> ids) { return Set.of(); }
         @Override public List<IncidenteFechado> incidentesConFecha(Collection<String> ids) { return List.of(); }
+        @Override public java.util.Optional<com.uade.tpo.model.dto.analitica.UbicacionGps> ultimaUbicacion(String id) { return java.util.Optional.empty(); }
+        @Override public List<com.uade.tpo.model.dto.analitica.TramoEnvio> tramosDeEnvio(String id) { return List.of(); }
     }
 }

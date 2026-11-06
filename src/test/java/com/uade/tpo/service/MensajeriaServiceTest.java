@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,13 +87,53 @@ class MensajeriaServiceTest {
         assertEquals(List.of(9001), service.partesActivas(TipoParte.CLIENTE).stream().map(Parte::id).toList());
     }
 
+    @Test
+    void envioMasivoLlegaSoloALasPartesActivasDeLosTiposElegidos() {
+        clientes.agregar(1, "ACTIVO");
+        clientes.agregar(2, "ACTIVO");
+        clientes.agregar(3, "INACTIVO");
+        proveedores.agregar(10, "ACTIVO");
+        operadores.agregar(20, "ACTIVO");
+
+        List<MensajeChat> enviados = service.enviarATodos(
+                EnumSet.of(TipoParte.CLIENTE, TipoParte.PROVEEDOR), "  Feriado el lunes  ");
+
+        assertEquals(List.of("CLIENTE-1", "CLIENTE-2", "PROVEEDOR-10"), enviados.stream()
+                .map(m -> m.tipoParte() + "-" + m.idParte()).sorted().toList());
+        assertTrue(enviados.stream().allMatch(m -> m.texto().equals("Feriado el lunes")
+                && m.direccion() == Direccion.ENVIADO));
+        assertEquals(1, mensajes.difusiones.size(), "una sola inserción");
+        assertTrue(mensajes.difusiones.keySet().iterator().next().startsWith("DIF-"));
+        assertEquals(1, service.conversacion(TipoParte.CLIENTE, 2).size(), "queda en la conversación de cada parte");
+        assertTrue(service.conversacion(TipoParte.OPERADOR_LOGISTICO, 20).isEmpty());
+    }
+
+    @Test
+    void envioMasivoValidaTextoYTipos() {
+        clientes.agregar(1, "ACTIVO");
+        assertThrows(IllegalArgumentException.class, () -> service.enviarATodos(EnumSet.of(TipoParte.CLIENTE), " "));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.enviarATodos(EnumSet.noneOf(TipoParte.class), "Hola"));
+        assertTrue(mensajes.guardados.isEmpty());
+        assertTrue(service.enviarATodos(EnumSet.of(TipoParte.PROVEEDOR), "Hola").isEmpty(), "sin destinatarios");
+    }
+
     private static final class FakeMensajes implements MensajeRepository {
         private final List<MensajeChat> guardados = new ArrayList<>();
+        private final Map<String, List<MensajeChat>> difusiones = new HashMap<>();
         private List<ResumenConversacion> resumen = List.of();
 
         @Override
         public void guardar(MensajeChat mensaje) {
             guardados.add(mensaje);
+        }
+
+        @Override
+        public void guardarDifusion(String idDifusion, List<MensajeChat> mensajes) {
+            if (!mensajes.isEmpty()) {
+                difusiones.put(idDifusion, mensajes);
+                guardados.addAll(mensajes);
+            }
         }
 
         @Override

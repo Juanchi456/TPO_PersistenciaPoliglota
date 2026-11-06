@@ -12,8 +12,8 @@ Siguiendo el diseño del documento técnico del TPO, los tres motores se ejecuta
 | Motor | Tipo | Contenedor | Puerto(s) | Credenciales por defecto | Caso de uso principal |
 |---|---|---|---|---|---|
 | **PostgreSQL** | Relacional | `postgres_relacional` | `5432` | Configuradas mediante `.env` (DB: `tpo_logistica`) | Clientes, Usuarios, Facturación, Pagos, Cuentas Corrientes (ACID) |
-| **MongoDB** | Documental | `mongodb_nosql` | `27017` | Configuradas mediante `.env` | Lecturas IoT de sensores, Eventos logísticos, Incidentes, Alertas, Chats |
-| **Neo4j** | Grafos | `neo4j_nosql` | `7474` (HTTP), `7687` (Bolt) | Configuradas mediante `.env` | Trazabilidad y ruteo (Cliente, Envío, Contenedor, Vehículo, Ubicación) |
+| **MongoDB** | Documental | `mongodb_nosql` | `27017` | Configuradas mediante `.env` | Lecturas IoT de sensores, Alertas, Incidentes, Predicciones de riesgo, Mensajes |
+| **Neo4j** | Grafos | `neo4j_nosql` | `7474` (HTTP), `7687` (Bolt) | Configuradas mediante `.env` | Red de relaciones (Cliente, Envío, Tramo, Tercero, Contenedor, Sensor) |
 
 > Todos los motores ya se encuentran levantados y verificados con conectividad activa.
 
@@ -33,13 +33,8 @@ A diferencia de los motores de bases de datos, **las dependencias y paquetes par
   - `com.fasterxml.jackson.core:jackson-databind:2.17.1` (Serialización / parsing JSON)
   - `ch.qos.logback:logback-classic:1.5.6` y `org.slf4j:slf4j-api` (Logging profesional en consola)
 
-### Dependencias Python (Opcional / Multilenguaje)
-- **Python:** Python 3.12 instalado localmente.
-- **Librerías instaladas vía `pip`:**
-  - `markitdown[pdf]` (Procesador oficial de Microsoft para conversión de documentos a Markdown)
-  - `psycopg2-binary` (Driver de PostgreSQL)
-  - `pymongo` (Driver de MongoDB)
-  - `neo4j` (Driver de Neo4j)
+El proyecto no tiene código Python. `TPO_Ingenieria_de_Datos_II.md` se generó
+una sola vez desde el PDF con `markitdown`.
 
 ---
 
@@ -49,7 +44,6 @@ A diferencia de los motores de bases de datos, **las dependencias y paquetes par
 ├── docker-compose.yml              # Definición de contenedores (PostgreSQL, MongoDB, Neo4j)
 ├── Dockerfile                      # Imagen multi-stage para empaquetado y variables de entorno
 ├── pom.xml                         # Configuración de dependencias Maven Java 21
-├── requirements.txt                # Dependencias para Python
 ├── mvnw.cmd / mvnw                 # Maven Wrapper (ejecución sin requerir Maven global)
 ├── run.ps1 / run.bat               # Scripts de ejecución rápida en terminal
 ├── TPO Ingeniería de Datos II.pdf  # PDF original de la consigna
@@ -74,7 +68,12 @@ repositorios JDBC sobre PostgreSQL como fuente de verdad. Los clientes,
 proveedores y operadores se proyectan secuencialmente en Neo4j para consultas
 de relaciones; usuarios permanecen exclusivamente en PostgreSQL por tratarse
 de datos administrativos y credenciales. MongoDB queda reservado para
-telemetría, eventos, incidentes, alertas, reportes y mensajería.
+telemetría, alertas, incidentes, predicciones y mensajería.
+
+Clientes, proveedores y operadores comparten la tabla `tercero`; el rol
+comercial está en `tercero_rol` (`CLIENTE`, `PROVEEDOR`,
+`OPERADOR_LOGISTICO`). `id_cliente` en `usuario`, `cuenta_corriente`, `factura`
+y `envio` es una FK a `tercero(id_tercero)`.
 
 El caso de uso se obtiene con `AbmMaestrosService.fromDatabase()`. Las bajas
 son lógicas (`estado = INACTIVO`) para preservar referencias históricas.
@@ -137,27 +136,19 @@ Para actualizar una instalación existente sin perder datos, ejecutar:
 .\scripts\migrate-postgres.ps1
 ```
 
-El script es idempotente para las tablas e índices del modelo actual y aplica
-también las columnas adicionales mediante `ALTER TABLE ... IF NOT EXISTS`.
+El script aplica `init-postgres.sql` completo. Es idempotente: crea lo que
+falta (tablas, columnas, restricciones, índices, particiones 2027 y reglas de
+prueba), repara datos de versiones anteriores y borra las tablas retiradas del
+modelo. Es la única migración de PostgreSQL.
 
-Para actualizar específicamente el modelo del cierre mensual de proveedores:
-
-```powershell
-.\scripts\migrate-finanzas-cierre-proveedores.ps1
-```
-
-Para preparar el modelo de Analítica, Reportes y Predicciones (particiones
-2027 de facturas y pagos, columnas de facturación en `solicitud_reporte`,
-prioridades fuera de catálogo, cierre de asignaciones de contenedores de
-envíos terminados y reparación de terceros de clientes):
-
-```powershell
-.\scripts\migrate-analitica.ps1
-```
+En MongoDB, `init-mongodb.js` solo corre al crear el volumen. Las colecciones
+retiradas (`Chats`, `EventosLogisticos`, `Reportes`) deben borrarse a mano en
+volúmenes existentes.
 
 En Neo4j, `scripts/init-neo4j.cypher` ya no crea un grafo de demostración y
-elimina el que crearon versiones anteriores; el servicio `neo4j-init` lo
-aplica en cada `docker compose up`.
+elimina el que crearon versiones anteriores. Lo aplica el servicio
+`neo4j-init`, que solo corre con `docker compose --profile init up neo4j-init`
+(no en un `docker compose up` común).
 
 ### Datos de prueba para generar un envío
 
@@ -285,7 +276,8 @@ la misma transacción de PostgreSQL:
 * registro posterior de pagos como créditos contra cuentas de proveedores u
   operadores;
 * consulta de cuentas y movimientos;
-* cierre mensual idempotente por proveedor y período;
+* cierre mensual por proveedor y período, calculado sobre `movimiento_cuenta`
+  cada vez que se pide (no se guarda);
 * consulta del cierre mensual de la cuenta propia por período, con el importe
   adeudado a cada proveedor y el total a pagar.
 * consulta consolidada de la cuenta corriente propia, con el saldo pendiente
@@ -297,8 +289,8 @@ PostgreSQL. Las operaciones de consulta, pago y cierre están disponibles
 mediante `FinanzasService`.
 
 La solicitud de reportes facturables se implementó y luego se retiró del
-alcance (2026-11-06). Las columnas agregadas a `solicitud_reporte` por
-`migrate-analitica.sql` se conservan sin uso.
+alcance; la tabla `solicitud_reporte` y la colección `Reportes` se eliminaron
+el 2026-11-05.
 
 El plan de implementación del módulo de Monitoreo, IoT y Seguimiento está
 documentado en
@@ -336,15 +328,17 @@ La opción `Gestionar incidentes abiertos` lista los incidentes en estado
 `ABIERTO` y permite cambiar su estado a `ABIERTO`, `EN_TRATAMIENTO`, `RESUELTO`
 o `CERRADO`.
 
-La opción `[7] DEBUG: Limpiar lecturas, alertas e incidentes` elimina los datos
-de prueba de las colecciones `LecturasIoT`, `Alertas` e `Incidentes` de
-MongoDB. Es exclusivamente para depuración y no modifica reglas, contenedores
-ni sensores.
+La opción `[4] Gestionar alertas activas` lista las alertas en estado `ACTIVA`
+y permite resolverlas por ID: pasan a `RESUELTA` con `fecha_resolucion`. El
+incidente que la alerta haya originado no cambia; se gestiona en `[5]`.
+
+La opción `[7] Seguimiento de envio por tramos` lista los envíos y, para el
+elegido, muestra cada tramo con origen, destino, situación, tiempos, demora e
+incidentes, más la última posición GPS.
 
 El esquema de PostgreSQL carga automáticamente reglas de prueba idempotentes de
 temperatura y humedad con umbrales compatibles con la simulación. Para una
-instalación existente se pueden cargar con
-`.\scripts\migrate-reglas-prueba.ps1`.
+instalación existente se cargan con `.\scripts\migrate-postgres.ps1`.
 
 ### Pruebas automatizadas
 

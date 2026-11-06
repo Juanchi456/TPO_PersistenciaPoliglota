@@ -30,6 +30,13 @@ import com.uade.tpo.model.relacional.MovimientoCuenta;
 import com.uade.tpo.model.relacional.Pago;
 import com.uade.tpo.model.relacional.ReglaMonitoreo;
 import com.uade.tpo.service.AbmEnviosService;
+import com.uade.tpo.service.SeguimientoService;
+import com.uade.tpo.model.dto.analitica.EnvioResumen;
+import com.uade.tpo.model.dto.analitica.SeguimientoEnvio;
+import com.uade.tpo.model.dto.analitica.SeguimientoTramo;
+import com.uade.tpo.model.dto.analitica.SituacionTramo;
+import com.uade.tpo.model.dto.analitica.TramoEnvio;
+import com.uade.tpo.model.dto.analitica.UbicacionGps;
 import com.uade.tpo.service.GenerarEnvioService;
 import com.uade.tpo.service.AbmContenedoresService;
 import com.uade.tpo.service.AbmMaestrosService;
@@ -104,6 +111,7 @@ public class MenuPrincipal {
             RedRelacionesService red = new RedRelacionesService();
             PrediccionService prediccion = new PrediccionService();
             MensajeriaService mensajeria = new MensajeriaService();
+            SeguimientoService seguimiento = new SeguimientoService();
             boolean salir = false;
             while (!salir) {
                 mostrarOpciones();
@@ -114,7 +122,7 @@ public class MenuPrincipal {
                         case "2" -> mostrarConfiguracion();
                         case "3" -> menuAbm(scanner, abm, sesiones, envios, generarEnvios, contenedores);
                         case "4" -> menuFinanzas(scanner, finanzas);
-                        case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas, monitoreo);
+                        case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas, monitoreo, seguimiento);
                         case "7" -> menuMensajeria(scanner, mensajeria);
                         case "6" -> menuAnalitica(scanner, analitica, reportes, red, prediccion);
                         case "0" -> salir = true;
@@ -524,7 +532,8 @@ public class MenuPrincipal {
         boolean volver = false;
         while (!volver) {
             ConsoleUtils.printHeader("MENSAJERIA");
-            System.out.println(" [1] Conversaciones existentes\n [2] Abrir conversacion (ver historial y escribir)\n [0] Volver");
+            System.out.println(" [1] Conversaciones existentes\n [2] Abrir conversacion (ver historial y escribir)"
+                    + "\n [3] Envio masivo (a todos los clientes, proveedores u operadores)\n [0] Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
                     case "1" -> {
@@ -536,6 +545,7 @@ public class MenuPrincipal {
                                                 + recortar(c.ultimoTexto(), 60))).toList());
                     }
                     case "2" -> abrirConversacion(scanner, mensajeria);
+                    case "3" -> envioMasivo(scanner, mensajeria);
                     case "0" -> volver = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
@@ -571,6 +581,35 @@ public class MenuPrincipal {
                 ConsoleUtils.printError(messageOf(e));
             }
         }
+    }
+
+    private void envioMasivo(Scanner scanner, MensajeriaService mensajeria) {
+        List<String> opciones = new java.util.ArrayList<>(values(TipoParte.values()));
+        opciones.add("TODOS");
+        String elegido = chooseValue(scanner, "Destinatarios", opciones, null);
+        java.util.Set<TipoParte> tipos = elegido.equals("TODOS")
+                ? java.util.EnumSet.allOf(TipoParte.class) : java.util.EnumSet.of(TipoParte.valueOf(elegido));
+        int destinatarios = 0;
+        for (TipoParte tipo : tipos) {
+            int activos = mensajeria.partesActivas(tipo).size();
+            System.out.println("  " + tipo.etiqueta() + ": " + activos + " activo(s)");
+            destinatarios += activos;
+        }
+        if (destinatarios == 0) {
+            ConsoleUtils.printInfo("No hay destinatarios activos.");
+            return;
+        }
+        String texto = read(scanner, "Mensaje (vacío = cancelar): ", null);
+        if (texto == null || texto.isBlank()) {
+            return;
+        }
+        String confirma = read(scanner, "¿Enviar a " + destinatarios + " destinatario(s)? (S/N): ", "N");
+        if (!confirma.trim().equalsIgnoreCase("S")) {
+            ConsoleUtils.printInfo("Envío cancelado.");
+            return;
+        }
+        List<MensajeChat> enviados = mensajeria.enviarATodos(tipos, texto);
+        ConsoleUtils.printSuccess("Mensaje enviado a " + enviados.size() + " destinatario(s).");
     }
 
     private void imprimirMensaje(MensajeChat m, Parte parte) {
@@ -631,14 +670,15 @@ public class MenuPrincipal {
     }
 
     private void menuMonitoreo(Scanner scanner, SimuladorIoTService simulador,
-                               AbmReglasMonitoreoService reglas, MonitoreoService monitoreo) {
+                               AbmReglasMonitoreoService reglas, MonitoreoService monitoreo,
+                               SeguimientoService seguimiento) {
         boolean volver = false;
         while (!volver) {
             ConsoleUtils.printHeader("MONITOREO E IOT");
             System.out.println(" [1] Simular lecturas para sensores activos\n [2] ABM reglas de monitoreo\n" +
-                    " [3] Procesar alertas e incidentes\n [4] Listar alertas activas\n" +
+                    " [3] Procesar alertas e incidentes\n [4] Gestionar alertas activas (ver y resolver)\n" +
                     " [5] Gestionar incidentes abiertos\n [6] Consultas por contenedor\n" +
-                    " [7] DEBUG: Limpiar lecturas, alertas e incidentes\n [0] Volver");
+                    " [7] Seguimiento de envio por tramos (PostgreSQL + MongoDB)\n [0] Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
                     case "1" -> {
@@ -657,15 +697,10 @@ public class MenuPrincipal {
                                 result.alertasGeneradas(), result.incidentesGenerados(),
                                 monitoreo.alertasActivas().size(), monitoreo.incidentesActivos().size()));
                     }
-                    case "4" -> imprimirResultados("ALERTAS ACTIVAS", monitoreo.alertasActivas());
+                    case "4" -> gestionarAlertas(scanner, monitoreo);
                     case "5" -> gestionarIncidentes(scanner, monitoreo);
                     case "6" -> menuConsultasMonitoreo(scanner, monitoreo);
-                    case "7" -> {
-                        monitoreo.limpiarDatosDebug();
-                        ConsoleUtils.printSuccess(
-                                "DEBUG: se limpiaron lecturas, alertas e incidentes. "
-                                        + "Las reglas, contenedores y sensores no fueron modificados.");
-                    }
+                    case "7" -> seguimientoEnvio(scanner, seguimiento);
                     case "0" -> volver = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
@@ -673,6 +708,106 @@ public class MenuPrincipal {
                 ConsoleUtils.printError(messageOf(e));
             }
         }
+    }
+
+    private void seguimientoEnvio(Scanner scanner, SeguimientoService seguimiento) {
+        List<EnvioResumen> envios = seguimiento.listarEnvios();
+        if (envios.isEmpty()) {
+            ConsoleUtils.printInfo("No hay envíos registrados.");
+            return;
+        }
+        ConsoleUtils.printSubHeader("ENVÍOS");
+        ConsoleUtils.printTable(List.of("#", "ID envío", "Cliente", "Ruta", "Estado", "Creación"),
+                java.util.stream.IntStream.range(0, envios.size()).mapToObj(i -> {
+                    EnvioResumen e = envios.get(i);
+                    return fila(String.valueOf(i + 1), e.idEnvio(), e.idCliente() + " - " + e.razonSocial(),
+                            e.ruta(), e.estado(), e.fechaCreacion() == null ? "-" : e.fechaCreacion().toString());
+                }).toList());
+        String eleccion = read(scanner, "Número o ID del envío (vacío para volver): ");
+        if (eleccion == null || eleccion.isBlank()) {
+            return;
+        }
+        String id = eleccion.trim();
+        if (id.matches("\\d+")) {
+            int posicion = Integer.parseInt(id);
+            if (posicion >= 1 && posicion <= envios.size()) {
+                id = envios.get(posicion - 1).idEnvio();
+            }
+        }
+        SeguimientoEnvio seguido = seguimiento.seguir(id, LocalDateTime.now());
+        EnvioResumen envio = seguido.envio();
+        ConsoleUtils.printHeader("SEGUIMIENTO DEL ENVÍO " + envio.idEnvio());
+        System.out.println("Cliente: " + envio.idCliente() + " - " + envio.razonSocial());
+        System.out.println("Ruta: " + envio.ruta());
+        System.out.println("Estado: " + envio.estado() + " | Entrega planificada: "
+                + fechaHora(envio.entregaPlanificada()) + " | Entrega real: " + fechaHora(envio.entregaReal())
+                + " | Atraso (días): " + (envio.diasAtraso() == null ? "-" : texto(envio.diasAtraso())));
+        if (seguido.tramos().isEmpty()) {
+            ConsoleUtils.printInfo("El envío no tiene tramos registrados.");
+        } else {
+            ConsoleUtils.printSubHeader("RECORRIDO POR TRAMOS");
+            ConsoleUtils.printTable(List.of("Orden", "Medio", "Origen", "Destino", "Situación", "Estado (BD)",
+                            "Operador", "Proveedor"),
+                    seguido.tramos().stream().map(this::filaRecorrido).toList());
+            ConsoleUtils.printSubHeader("TIEMPOS E INCIDENTES POR TRAMO");
+            ConsoleUtils.printTable(List.of("Orden", "Salida plan.", "Salida real", "Llegada est.", "Llegada real",
+                            "Demora (días)", "Incidentes"),
+                    seguido.tramos().stream().map(this::filaTiempos).toList());
+        }
+        imprimirUbicacion(seguido);
+        if (seguido.incidentesSinTramo() > 0) {
+            ConsoleUtils.printInfo(seguido.incidentesSinTramo() + " incidente(s) del envío ocurrieron fuera de las "
+                    + "ventanas de sus tramos (antes de la primera salida o después de la última llegada).");
+        }
+    }
+
+    private List<String> filaRecorrido(SeguimientoTramo s) {
+        TramoEnvio t = s.tramo();
+        return fila(String.valueOf(t.orden()), t.medioTransporte(),
+                t.origen() == null ? "(sin dato)" : t.origen(), t.destino() == null ? "(sin dato)" : t.destino(),
+                etiquetaSituacion(s.situacion()), t.estado(),
+                tercero(t.idOperador(), t.operador()), tercero(t.idProveedor(), t.proveedor()));
+    }
+
+    private List<String> filaTiempos(SeguimientoTramo s) {
+        TramoEnvio t = s.tramo();
+        return fila(String.valueOf(t.orden()), fechaHora(t.salidaPlanificada()), fechaHora(t.salidaReal()),
+                fechaHora(t.llegadaEstimada()), fechaHora(t.llegadaReal()),
+                s.demora() == null ? "-" : texto(s.demora()), String.valueOf(s.incidentes()));
+    }
+
+    private void imprimirUbicacion(SeguimientoEnvio seguido) {
+        UbicacionGps gps = seguido.ultimaUbicacion();
+        if (gps == null) {
+            System.out.println("Sin lecturas GPS para este envío.");
+            return;
+        }
+        String tramo = seguido.idTramoUbicacion() == null ? "ningún tramo con salida registrada"
+                : seguido.tramos().stream().filter(s -> s.tramo().idTramo().equals(seguido.idTramoUbicacion()))
+                        .findFirst().map(s -> "tramo " + s.tramo().orden() + " (" + s.tramo().medioTransporte() + ")")
+                        .orElse(seguido.idTramoUbicacion());
+        System.out.printf("Última posición GPS: lat %.6f, lon %.6f (%s) | contenedor %s | sensor %s | en %s%n",
+                gps.latitud(), gps.longitud(), fechaHora(gps.fecha()),
+                gps.idContenedor(), gps.idSensor(), tramo);
+    }
+
+    private static String tercero(Integer id, String nombre) {
+        if (id == null) {
+            return "-";
+        }
+        return nombre == null ? String.valueOf(id) : id + " - " + nombre;
+    }
+
+    private static String etiquetaSituacion(SituacionTramo situacion) {
+        return switch (situacion) {
+            case PENDIENTE -> "Pendiente";
+            case EN_CURSO -> "En curso";
+            case COMPLETADO -> "Completado";
+        };
+    }
+
+    private static String fechaHora(LocalDateTime value) {
+        return value == null ? "-" : value.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
     }
 
     private void imprimirResultados(String titulo, List<org.bson.Document> resultados) {
@@ -683,6 +818,26 @@ public class MenuPrincipal {
         }
         resultados.forEach(System.out::println);
         System.out.println("Total: " + resultados.size());
+    }
+
+    private void gestionarAlertas(Scanner scanner, MonitoreoService monitoreo) {
+        while (true) {
+            List<org.bson.Document> alertas = monitoreo.alertasActivas();
+            imprimirResultados("ALERTAS ACTIVAS", alertas);
+            if (alertas.isEmpty()) {
+                return;
+            }
+            String id = read(scanner, "ID de alerta a resolver (vacío = volver): ");
+            if (id == null || id.isBlank()) {
+                return;
+            }
+            try {
+                monitoreo.resolverAlerta(id);
+                ConsoleUtils.printSuccess("Alerta " + id.trim() + " resuelta.");
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+            }
+        }
     }
 
     private void gestionarIncidentes(Scanner scanner, MonitoreoService monitoreo) {
@@ -1045,9 +1200,15 @@ public class MenuPrincipal {
                 }
                 int segmentCount = readInt(s, "Cantidad de tramos: ");
                 List<Tramo> segments = new java.util.ArrayList<>();
+                String siguienteOrigen = envio.origen();
                 for (int i = 1; i <= segmentCount; i++) {
-                    segments.add(new Tramo(read(s, "ID tramo " + i + ": "), id, i,
-                            chooseValue(s, "Medio de transporte", values(MedioTransporte.values()), null), null, null,
+                    String segmentId = read(s, "ID tramo " + i + ": ");
+                    String medio = chooseValue(s, "Medio de transporte", values(MedioTransporte.values()), null);
+                    String origenTramo = readRequired(s, "Origen del tramo " + i + ": ", siguienteOrigen);
+                    String destinoTramo = readRequired(s, "Destino del tramo " + i + ": ",
+                            i == segmentCount ? envio.destino() : null);
+                    siguienteOrigen = destinoTramo;
+                    segments.add(new Tramo(segmentId, id, i, medio, origenTramo, destinoTramo,
                             readDateTime(s, "Salida planificada (AAAA-MM-DD): ", null), null,
                             readDateTime(s, "Llegada estimada (AAAA-MM-DD): ", null), null, "PENDIENTE",
                             readDecimal(s, "Costo del tramo: ", null),
@@ -1246,6 +1407,8 @@ public class MenuPrincipal {
 
     private Cliente readCliente(Scanner s, Cliente current) {
         Cliente c = current == null ? new Cliente() : current;
+        c.setTipoPersona(chooseValue(s, "Tipo de persona", values(TipoPersona.values()),
+                c.getTipoPersona() == null ? "JURIDICA" : c.getTipoPersona()));
         c.setRazonSocial(read(s, "Razon social: ", c.getRazonSocial()));
         c.setCuit(read(s, "CUIT: ", c.getCuit()));
         c.setEmail(read(s, "Email: ", c.getEmail()));
@@ -1293,6 +1456,14 @@ public class MenuPrincipal {
         System.out.print(prompt + (defaultValue == null ? "" : "[" + defaultValue + "] "));
         String value = s.nextLine().trim();
         return value.isEmpty() ? defaultValue : value;
+    }
+
+    private String readRequired(Scanner s, String prompt, String defaultValue) {
+        while (true) {
+            String value = read(s, prompt, defaultValue);
+            if (value != null && !value.isBlank()) return value;
+            ConsoleUtils.printError("El valor es obligatorio.");
+        }
     }
 
     private boolean confirmRetry(Scanner s) {

@@ -94,6 +94,10 @@ final class EnvioValidator {
                     || item.orden() != expectedOrder++) {
                 throw new IllegalArgumentException("Los tramos deben tener IDs y orden consecutivo desde 1");
             }
+            if (item.origen() == null || item.origen().isBlank()
+                    || item.destino() == null || item.destino().isBlank()) {
+                throw new IllegalArgumentException("El tramo " + item.orden() + " debe tener origen y destino");
+            }
             if (item.idProveedor() != null && !isActive(suppliers.findById(item.idProveedor()))) {
                 throw new IllegalArgumentException("El proveedor del tramo no existe o está inactivo");
             }

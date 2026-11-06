@@ -262,6 +262,11 @@ class AnaliticaCrossDbServiceTest {
             consultoFechas = true;
             return incidentesFechados.stream().filter(i -> idsEnvio.contains(i.idEnvio())).toList();
         }
+
+        @Override
+        public java.util.Optional<com.uade.tpo.model.dto.analitica.UbicacionGps> ultimaUbicacion(String idEnvio) {
+            return java.util.Optional.empty();
+        }
     }
 
     private static final class FakeRelacional implements AnaliticaRepository {
@@ -293,6 +298,11 @@ class AnaliticaCrossDbServiceTest {
 
         @Override
         public List<com.uade.tpo.model.dto.analitica.HistorialAtraso> historialAtrasos() {
+            return List.of();
+        }
+
+        @Override
+        public List<com.uade.tpo.model.dto.analitica.TramoEnvio> tramosDeEnvio(String idEnvio) {
             return List.of();
         }
 

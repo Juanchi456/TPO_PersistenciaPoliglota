@@ -177,7 +177,6 @@ class AbmMaestrosIntegrationTest {
             delete(connection, "DELETE FROM usuario WHERE email = ?", "usuario-" + RUN_ID + "@mail.com");
             delete(connection, "DELETE FROM tercero_rol WHERE id_tercero IN (SELECT id_tercero FROM tercero WHERE cuit IN (?, ?, ?))",
                     CLIENT_CUIT, SUPPLIER_CUIT, OPERATOR_CUIT);
-            delete(connection, "DELETE FROM cliente WHERE cuit = ?", CLIENT_CUIT);
             delete(connection, "DELETE FROM tercero WHERE cuit IN (?, ?, ?)", CLIENT_CUIT, SUPPLIER_CUIT, OPERATOR_CUIT);
         } catch (Exception e) {
             throw new AssertionError("No se pudo limpiar PostgreSQL", e);

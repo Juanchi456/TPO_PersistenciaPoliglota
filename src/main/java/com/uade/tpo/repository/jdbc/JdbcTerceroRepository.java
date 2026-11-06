@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/** Terceros de un rol comercial: CLIENTE, PROVEEDOR u OPERADOR_LOGISTICO. */
 public class JdbcTerceroRepository implements ProveedorRepository, OperadorLogisticoRepository {
     private final DatabaseConnectionManager connections;
     private final String role;
@@ -20,7 +21,7 @@ public class JdbcTerceroRepository implements ProveedorRepository, OperadorLogis
     }
 
     public JdbcTerceroRepository(DatabaseConnectionManager connections, String role) {
-        if (!"PROVEEDOR".equals(role) && !"OPERADOR_LOGISTICO".equals(role)) {
+        if (!"CLIENTE".equals(role) && !"PROVEEDOR".equals(role) && !"OPERADOR_LOGISTICO".equals(role)) {
             throw new IllegalArgumentException("Rol comercial no soportado: " + role);
         }
         this.connections = connections;

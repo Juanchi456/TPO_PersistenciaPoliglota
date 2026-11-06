@@ -103,10 +103,27 @@ public class MonitoreoService {
         }
     }
 
-    public void limpiarDatosDebug() {
-        database.getCollection("Alertas").deleteMany(new Document());
-        database.getCollection("Incidentes").deleteMany(new Document());
-        database.getCollection("LecturasIoT").deleteMany(new Document());
+    /**
+     * Marca una alerta ACTIVA como RESUELTA y registra la fecha de resolución (UTC).
+     * No modifica el incidente que la alerta haya originado: se gestiona aparte.
+     */
+    public void resolverAlerta(String idAlerta) {
+        if (idAlerta == null || idAlerta.isBlank()) {
+            throw new IllegalArgumentException("Debe indicar el ID de la alerta");
+        }
+        String id = idAlerta.trim();
+        MongoCollection<Document> alertas = database.getCollection("Alertas");
+        long actualizadas = alertas.updateOne(
+                        Filters.and(Filters.eq("id_alerta", id), Filters.eq("estado", "ACTIVA")),
+                        new Document("$set", new Document("estado", "RESUELTA")
+                                .append("fecha_resolucion", Date.from(Instant.now()))))
+                .getMatchedCount();
+        if (actualizadas == 0) {
+            Document existente = alertas.find(Filters.eq("id_alerta", id)).first();
+            throw new IllegalArgumentException(existente == null
+                    ? "Alerta inexistente: " + id
+                    : "La alerta " + id + " no está activa (estado " + existente.getString("estado") + ")");
+        }
     }
 
     public List<Document> posicionesGps(String idContenedor) {

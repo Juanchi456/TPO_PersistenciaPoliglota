@@ -4,13 +4,6 @@
 
 BEGIN;
 
-INSERT INTO cliente (id_cliente, razon_social, cuit, email, telefono, direccion, pais, estado)
-VALUES
-    (9001, 'Cliente de Prueba Logistica 1', '20-90010001-7', 'cliente.test.1@logistica.local', '11-4900-9001', 'Av. Cliente 9001', 'Argentina', 'ACTIVO'),
-    (9002, 'Cliente de Prueba Logistica 2', '20-90010002-6', 'cliente.test.2@logistica.local', '11-4900-9002', 'Av. Cliente 9002', 'Argentina', 'ACTIVO'),
-    (9003, 'Cliente de Prueba Logistica 3', '20-90010003-5', 'cliente.test.3@logistica.local', '11-4900-9003', 'Av. Cliente 9003', 'Argentina', 'ACTIVO')
-ON CONFLICT (id_cliente) DO UPDATE SET estado = EXCLUDED.estado;
-
 INSERT INTO tercero (id_tercero, tipo_persona, razon_social, cuit, email, telefono, direccion, pais, estado)
 VALUES
     (9001, 'JURIDICA', 'Cliente de Prueba Logistica 1', '20-90010001-7', 'cliente.test.1@logistica.local', '11-4900-9001', 'Av. Cliente 9001', 'Argentina', 'ACTIVO'),
@@ -20,7 +13,7 @@ VALUES
     (9102, 'JURIDICA', 'Operador Logistico Test 1', '30-91020001-8', 'operador.test.1@logistica.local', '11-4900-9102', 'Av. Logistica 200', 'Argentina', 'ACTIVO'),
     (9103, 'JURIDICA', 'Proveedor de Transporte Test 2', '30-91030001-7', 'proveedor.test.2@logistica.local', '11-4900-9103', 'Av. Transporte 300', 'Argentina', 'ACTIVO'),
     (9104, 'JURIDICA', 'Operador Logistico Test 2', '30-91040001-6', 'operador.test.2@logistica.local', '11-4900-9104', 'Av. Logistica 400', 'Argentina', 'ACTIVO')
-ON CONFLICT (id_tercero) DO UPDATE SET estado = EXCLUDED.estado;
+ON CONFLICT (id_tercero) DO UPDATE SET estado = EXCLUDED.estado, tipo_persona = EXCLUDED.tipo_persona;
 
 INSERT INTO tercero_rol (id_tercero, rol)
 VALUES
@@ -52,12 +45,18 @@ VALUES
     ('TEST-CONT-003', 'TEST-SENS-003', TIMESTAMP '2026-11-02 00:00:00')
 ON CONFLICT (id_contenedor, id_sensor, fecha_desde) DO NOTHING;
 
-DELETE FROM movimiento_cuenta WHERE id_envio IN ('TEST-ENV-001', 'TEST-ENV-002', 'TEST-ENV-003');
-DELETE FROM factura_detalle WHERE id_envio IN ('TEST-ENV-001', 'TEST-ENV-002', 'TEST-ENV-003');
-DELETE FROM factura WHERE id_envio IN ('TEST-ENV-001', 'TEST-ENV-002', 'TEST-ENV-003');
-DELETE FROM tramo WHERE id_envio IN ('TEST-ENV-001', 'TEST-ENV-002', 'TEST-ENV-003');
-DELETE FROM envio_contenedor WHERE id_envio IN ('TEST-ENV-001', 'TEST-ENV-002', 'TEST-ENV-003');
-DELETE FROM envio WHERE id_envio IN ('TEST-ENV-001', 'TEST-ENV-002', 'TEST-ENV-003');
+-- Borra todos los envíos TEST-ENV-*, no solo los tres de esta semilla: así no
+-- quedan envíos de prueba cargados a mano o por pruebas interrumpidas
+-- (por ejemplo, con tramos sin origen ni destino) ni sus efectos financieros.
+DELETE FROM pago p USING factura f
+WHERE p.id_factura = f.id_factura AND p.fecha_emision_factura = f.fecha_emision
+  AND f.id_envio LIKE 'TEST-ENV-%';
+DELETE FROM movimiento_cuenta WHERE id_envio LIKE 'TEST-ENV-%';
+DELETE FROM factura_detalle WHERE id_envio LIKE 'TEST-ENV-%';
+DELETE FROM factura WHERE id_envio LIKE 'TEST-ENV-%';
+DELETE FROM tramo WHERE id_envio LIKE 'TEST-ENV-%';
+DELETE FROM envio_contenedor WHERE id_envio LIKE 'TEST-ENV-%';
+DELETE FROM envio WHERE id_envio LIKE 'TEST-ENV-%';
 
 INSERT INTO envio (id_envio, id_cliente, codigo_seguimiento, fecha_creacion,
                    fecha_despacho_planificada, fecha_entrega_planificada,
@@ -74,15 +73,15 @@ VALUES
     ('TEST-ENV-002', 'TEST-CONT-002', TIMESTAMP '2026-11-02 00:00:00'),
     ('TEST-ENV-003', 'TEST-CONT-003', TIMESTAMP '2026-11-03 00:00:00');
 
-INSERT INTO tramo (id_tramo, id_envio, orden, medio_transporte, fecha_salida_planificada,
+INSERT INTO tramo (id_tramo, id_envio, orden, medio_transporte, origen, destino, fecha_salida_planificada,
                    fecha_llegada_estimada, estado, costo, id_operador_logistico, id_proveedor)
 VALUES
-    ('TEST-TRAMO-001-A', 'TEST-ENV-001', 1, 'CAMION', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-04 00:00:00', 'PENDIENTE', 500.00, 9102, 9101),
-    ('TEST-TRAMO-001-B', 'TEST-ENV-001', 2, 'BARCO', TIMESTAMP '2026-11-05 00:00:00', TIMESTAMP '2026-11-10 00:00:00', 'PENDIENTE', 700.00, 9104, 9103),
-    ('TEST-TRAMO-002-A', 'TEST-ENV-002', 1, 'CAMION', TIMESTAMP '2026-11-04 00:00:00', TIMESTAMP '2026-11-05 00:00:00', 'EN_CURSO', 800.00, 9102, 9101),
-    ('TEST-TRAMO-002-B', 'TEST-ENV-002', 2, 'AVION', TIMESTAMP '2026-11-06 00:00:00', TIMESTAMP '2026-11-11 00:00:00', 'PENDIENTE', 900.00, 9104, 9103),
-    ('TEST-TRAMO-003-A', 'TEST-ENV-003', 1, 'CAMION', TIMESTAMP '2026-11-05 00:00:00', TIMESTAMP '2026-11-06 00:00:00', 'PENDIENTE', 400.00, 9102, 9101),
-    ('TEST-TRAMO-003-B', 'TEST-ENV-003', 2, 'BARCO', TIMESTAMP '2026-11-07 00:00:00', TIMESTAMP '2026-11-14 00:00:00', 'PENDIENTE', 500.00, 9104, 9103);
+    ('TEST-TRAMO-001-A', 'TEST-ENV-001', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-04 00:00:00', 'PENDIENTE', 500.00, 9102, 9101),
+    ('TEST-TRAMO-001-B', 'TEST-ENV-001', 2, 'BARCO', 'Puerto de Buenos Aires', 'Madrid', TIMESTAMP '2026-11-05 00:00:00', TIMESTAMP '2026-11-10 00:00:00', 'PENDIENTE', 700.00, 9104, 9103),
+    ('TEST-TRAMO-002-A', 'TEST-ENV-002', 1, 'CAMION', 'Cordoba', 'Aeropuerto de Cordoba', TIMESTAMP '2026-11-04 00:00:00', TIMESTAMP '2026-11-05 00:00:00', 'EN_CURSO', 800.00, 9102, 9101),
+    ('TEST-TRAMO-002-B', 'TEST-ENV-002', 2, 'AVION', 'Aeropuerto de Cordoba', 'Lisboa', TIMESTAMP '2026-11-06 00:00:00', TIMESTAMP '2026-11-11 00:00:00', 'PENDIENTE', 900.00, 9104, 9103),
+    ('TEST-TRAMO-003-A', 'TEST-ENV-003', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', TIMESTAMP '2026-11-05 00:00:00', TIMESTAMP '2026-11-06 00:00:00', 'PENDIENTE', 400.00, 9102, 9101),
+    ('TEST-TRAMO-003-B', 'TEST-ENV-003', 2, 'BARCO', 'Puerto de Rosario', 'Paris', TIMESTAMP '2026-11-07 00:00:00', TIMESTAMP '2026-11-14 00:00:00', 'PENDIENTE', 500.00, 9104, 9103);
 
 -- Efectos financieros equivalentes a la generación del envío.
 INSERT INTO cuenta_corriente (id_cliente, id_tercero, tipo_cuenta, moneda, saldo, fecha_actualizacion)
@@ -155,5 +154,17 @@ LEFT JOIN (
 ) movimientos ON movimientos.id_cuenta = base.id_cuenta
 WHERE base.id_cuenta = cc.id_cuenta
   AND COALESCE(cc.id_tercero, cc.id_cliente) IN (9001, 9002, 9003, 9101, 9102, 9103, 9104);
+
+-- Control: ningún tramo de prueba puede quedar sin origen o destino.
+DO $$
+DECLARE incompletos INTEGER;
+BEGIN
+    SELECT count(*) INTO incompletos FROM tramo
+    WHERE id_envio LIKE 'TEST-%'
+      AND (origen IS NULL OR btrim(origen) = '' OR destino IS NULL OR btrim(destino) = '');
+    IF incompletos > 0 THEN
+        RAISE EXCEPTION 'Hay % tramo(s) TEST-* sin origen o destino', incompletos;
+    END IF;
+END $$;
 
 COMMIT;

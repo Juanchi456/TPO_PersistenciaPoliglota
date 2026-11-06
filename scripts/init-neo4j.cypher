@@ -2,8 +2,6 @@ CREATE CONSTRAINT cliente_unique_id IF NOT EXISTS
 FOR (c:Cliente) REQUIRE c.id_cliente IS UNIQUE;
 CREATE CONSTRAINT envio_unique_id IF NOT EXISTS
 FOR (e:Envio) REQUIRE e.id_envio IS UNIQUE;
-CREATE CONSTRAINT vehiculo_unique_id IF NOT EXISTS
-FOR (v:Vehiculo) REQUIRE v.id_vehiculo IS UNIQUE;
 CREATE CONSTRAINT contenedor_unique_id IF NOT EXISTS
 FOR (c:Contenedor) REQUIRE c.id_contenedor IS UNIQUE;
 CREATE CONSTRAINT contenedor_unique_codigo IF NOT EXISTS
@@ -14,14 +12,15 @@ CREATE CONSTRAINT sensor_unique_id IF NOT EXISTS
 FOR (s:Sensor) REQUIRE s.id_sensor IS UNIQUE;
 CREATE CONSTRAINT tercero_unique_id IF NOT EXISTS
 FOR (t:Tercero) REQUIRE t.id_tercero IS UNIQUE;
-CREATE CONSTRAINT incidente_unique_id IF NOT EXISTS
-FOR (i:Incidente) REQUIRE i.id_incidente IS UNIQUE;
-CREATE INDEX ubicacion_nombre_pais_idx IF NOT EXISTS
-FOR (u:Ubicacion) ON (u.nombre, u.pais);
 CREATE INDEX envio_estado_idx IF NOT EXISTS
 FOR (e:Envio) ON (e.estado);
-CREATE INDEX tramo_medio_idx IF NOT EXISTS
-FOR (t:Tramo) ON (t.medio_transporte);
+
+// Restricciones e índices retirados (2026-11-05): Vehiculo, Incidente y
+// Ubicacion no tienen nodos y ninguna consulta filtra por medio de transporte.
+DROP CONSTRAINT vehiculo_unique_id IF EXISTS;
+DROP CONSTRAINT incidente_unique_id IF EXISTS;
+DROP INDEX ubicacion_nombre_pais_idx IF EXISTS;
+DROP INDEX tramo_medio_idx IF EXISTS;
 
 // Limpieza del grafo de demostración que versiones anteriores de este script
 // creaban (ENV-450, C-200, V-100, TR-001). No coincidía con el modelo actual
