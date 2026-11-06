@@ -195,14 +195,36 @@ otro, y puede volver a ejecutarse sin duplicar información. Los que cargan
 lecturas registran después la última lectura de cada sensor en PostgreSQL
 (`sincronizar-ultima-lectura.ps1`). Juntos dejan:
 
-- usuarios de ambos roles y sesiones activas y cerradas;
-- clientes, proveedores y operadores logísticos;
-- envíos completos con contenedores, sensores (cada contenedor con su GPS),
-  lecturas IoT, tramos, facturas y movimientos de cuenta corriente;
-- un historial de envíos de 2026 con lecturas IoT, alertas, incidentes y
-  patrones deliberados de atrasos y anomalías, para que la analítica y las
-  predicciones den resultados significativos;
-- conversaciones de mensajería de demostración.
+| Datos | Cantidad | Identificadores |
+|---|---|---|
+| Usuarios (roles `ADMINISTRADOR` y `EMPLEADO`, uno inactivo) | 8 | 9201 a 9208 |
+| Sesiones activas, cerradas y expiradas | 10 | 9001 a 9010 |
+| Clientes | 14 | 9001 a 9014 |
+| Proveedores y operadores logísticos | 22 | 9101 a 9122 |
+| Envíos históricos de 2026 (entregados, en tránsito, demorados y cancelados) | 61 | `ENV-2026-0001` a `ENV-2026-0061` |
+| Envíos recientes para probar la generación y las finanzas | 6 | `ENV-2026-0062` a `ENV-2026-0067` |
+| Tramos | 121 | `<envío>-T1`, `<envío>-T2`, ... |
+| Contenedores con sus sensores (cada uno con GPS) | 20 / 38 | `CNT-0001`, `SNS-0001`, ... |
+| Lecturas IoT, alertas e incidentes | ~3.570 / 15 / 23 | |
+| Mensajes de demostración | 26 | `MSG-2026-0001`, ... |
+
+Además, cada envío tiene su factura y sus movimientos de cuenta corriente, y
+hay cobros y pagos de ejemplo. Las reglas de monitoreo iniciales
+(`RM-TEMP-001`, `RM-TEMP-002` y `RM-HUM-001`) las crea el script de
+inicialización de PostgreSQL.
+
+El historial tiene patrones deliberados para que la analítica y las
+predicciones den resultados significativos:
+
+- los envíos de Bodegas Altos de Córdoba (9002) a Lisboa siempre se atrasan;
+- las rutas a Santos (Brasil) concentran atrasos, alertas e incidentes;
+- los envíos a Chile, los vuelos y las rutas regionales (Montevideo, Asunción)
+  son puntuales;
+- el operador marítimo Agencia Marítima del Sur (9104) concentra las demoras.
+
+Todos los usuarios de prueba tienen la contraseña `Demo-2026`; por ejemplo,
+`mariana.gomez@polilog.com.ar` (administradora) o
+`javier.romero@polilog.com.ar` (empleado).
 
 ### 4. Ejecutar la aplicación
 
