@@ -28,6 +28,9 @@ target/
 ### VS Code ###
 .vscode/
 
+### Paquetes de entrega generados ###
+entregable/
+
 ### Logs & Temp ###
 *.log
 *.tmp

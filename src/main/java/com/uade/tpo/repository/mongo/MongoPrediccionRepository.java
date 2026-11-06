@@ -1,5 +1,6 @@
 package com.uade.tpo.repository.mongo;
 
+import com.uade.tpo.config.Fechas;
 import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
@@ -59,7 +60,7 @@ public class MongoPrediccionRepository implements PrediccionRepository {
                         decimal(d, "riesgo_historico"), numero(d, "incidentes_sin_resolver"),
                         decimal(d, "riesgo_operativo"), decimal(d, "probabilidad_demora"),
                         NivelRiesgo.valueOf(d.getString("nivel")),
-                        LocalDateTime.ofInstant(d.getDate("fecha_calculo").toInstant(), ZoneOffset.UTC)));
+                        Fechas.local(d.getDate("fecha_calculo"))));
             }
             return result;
         } catch (MongoException ex) {
@@ -80,7 +81,7 @@ public class MongoPrediccionRepository implements PrediccionRepository {
                 .append("riesgo_operativo", p.riesgoOperativo().doubleValue())
                 .append("probabilidad_demora", p.probabilidad().doubleValue())
                 .append("nivel", p.nivel().name())
-                .append("fecha_calculo", Date.from(p.fechaCalculo().toInstant(ZoneOffset.UTC)));
+                .append("fecha_calculo", Fechas.instante(p.fechaCalculo()));
     }
 
     private static long numero(Document d, String campo) {

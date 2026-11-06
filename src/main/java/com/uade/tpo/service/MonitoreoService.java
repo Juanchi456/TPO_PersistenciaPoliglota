@@ -1,5 +1,6 @@
 package com.uade.tpo.service;
 
+import com.uade.tpo.config.Fechas;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
@@ -14,11 +15,27 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.Set;
 
+/**
+ * Procesamiento de lecturas IoT:
+ * <ul>
+ *   <li>Alertas: las generan las reglas de monitoreo vigentes al evaluar los valores
+ *       de cada lectura de un sensor que funciona.</li>
+ *   <li>Incidentes: no se derivan de las alertas. Se generan cuando una lectura informa
+ *       que el sensor está en ERROR o INACTIVO. Mientras el incidente del sensor siga
+ *       sin resolver, las lecturas siguientes con la misma falla se asocian a él.</li>
+ * </ul>
+ */
 public class MonitoreoService {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MonitoreoService.class);
+    /** Estados del sensor que indican una falla y el tipo de incidente que abren. */
+    static final Map<String, String> FALLAS_SENSOR = Map.of(
+            "ERROR", "SENSOR_EN_ERROR",
+            "INACTIVO", "SENSOR_INACTIVO");
+    static final List<String> INCIDENTE_SIN_RESOLVER = List.of("ABIERTO", "EN_TRATAMIENTO");
     private final MongoDatabase database;
     private final AbmReglasMonitoreoService reglas;
     private final AbmContenedoresService contenedores;
@@ -30,12 +47,27 @@ public class MonitoreoService {
         this.contenedores = contenedores;
     }
 
+    /** Genera las alertas por reglas y los incidentes por falla de sensor pendientes. */
     public ProcessingResult procesarLecturas() {
+        int alertas = procesarAlertas();
+        int incidentes = procesarEstadoSensores();
+        if (alertas > 0 || incidentes > 0) {
+            log.info("Procesamiento de lecturas: {} alerta(s) y {} incidente(s) nuevos", alertas, incidentes);
+        }
+        return new ProcessingResult(alertas, incidentes);
+    }
+
+    /** Evalúa las reglas vigentes sobre las lecturas de sensores que funcionan. */
+    int procesarAlertas() {
         int alertas = 0;
-        int incidentes = 0;
+        List<ReglaMonitoreo> vigentes = reglas.listar();
         MongoCollection<Document> lecturas = database.getCollection("LecturasIoT");
         for (Document lectura : lecturas.find()) {
-            for (ReglaMonitoreo regla : reglas.listar()) {
+            if (FALLAS_SENSOR.containsKey(estadoSensor(lectura))) {
+                // Los valores de un sensor con falla no son confiables: no se evalúan reglas.
+                continue;
+            }
+            for (ReglaMonitoreo regla : vigentes) {
                 if (!esAplicable(lectura, regla)) {
                     continue;
                 }
@@ -47,15 +79,56 @@ public class MonitoreoService {
                 Document alerta = crearAlerta(lectura, regla, idAlerta);
                 alertasCollection.insertOne(alerta);
                 alertas++;
-                if (esAlta(regla.severidad())) {
-                    incidentes += crearIncidente(lectura, alerta);
-                }
             }
         }
-        if (alertas > 0 || incidentes > 0) {
-            log.info("Procesamiento de lecturas: {} alerta(s) y {} incidente(s) nuevos", alertas, incidentes);
+        return alertas;
+    }
+
+    /**
+     * Recorre, en orden cronológico, las lecturas que informan un sensor en ERROR o
+     * INACTIVO y todavía no están asociadas a un incidente. Si el sensor ya tiene un
+     * incidente sin resolver por esa misma falla, la lectura se asocia a él; si no,
+     * se abre un incidente nuevo. Cada lectura queda marcada con su id_incidente, por
+     * lo que volver a procesar no duplica incidentes.
+     *
+     * @return cantidad de incidentes nuevos
+     */
+    public int procesarEstadoSensores() {
+        MongoCollection<Document> lecturas = database.getCollection("LecturasIoT");
+        MongoCollection<Document> incidentes = database.getCollection("Incidentes");
+        Bson pendientes = Filters.and(
+                Filters.in("sensor.estado", FALLAS_SENSOR.keySet()),
+                Filters.exists("id_incidente", false));
+        int nuevos = 0;
+        List<Document> porProcesar = lecturas.find(pendientes)
+                .sort(new Document("fecha_y_hora", 1)).into(new ArrayList<>());
+        for (Document lectura : porProcesar) {
+            String tipo = FALLAS_SENSOR.get(estadoSensor(lectura));
+            Document abierto = incidentes.find(Filters.and(
+                    Filters.eq("id_sensor", lectura.getString("id_sensor")),
+                    Filters.eq("tipo", tipo),
+                    Filters.in("estado", INCIDENTE_SIN_RESOLVER))).first();
+            String idIncidente;
+            if (abierto != null) {
+                idIncidente = abierto.getString("id_incidente");
+            } else {
+                Document incidente = crearIncidente(lectura, tipo);
+                incidentes.insertOne(incidente);
+                idIncidente = incidente.getString("id_incidente");
+                nuevos++;
+                log.info("Incidente {} abierto: sensor {} en {}", idIncidente,
+                        lectura.getString("id_sensor"), estadoSensor(lectura));
+            }
+            lecturas.updateOne(Filters.eq("_id", lectura.get("_id")),
+                    new Document("$set", new Document("id_incidente", idIncidente)));
         }
-        return new ProcessingResult(alertas, incidentes);
+        return nuevos;
+    }
+
+    private static String estadoSensor(Document lectura) {
+        Object sensor = lectura.get("sensor");
+        String estado = sensor instanceof Document documento ? documento.getString("estado") : null;
+        return estado == null ? null : estado.toUpperCase();
     }
 
     public List<Document> lecturas(String idContenedor) {
@@ -86,9 +159,10 @@ public class MonitoreoService {
                 .into(new ArrayList<>());
     }
 
+    /** Incidentes sin resolver (ABIERTO o EN_TRATAMIENTO). */
     public List<Document> incidentesActivos() {
         return database.getCollection("Incidentes")
-                .find(Filters.eq("estado", "ABIERTO"))
+                .find(Filters.in("estado", INCIDENTE_SIN_RESOLVER))
                 .sort(new Document("fecha_inicio", -1))
                 .into(new ArrayList<>());
     }
@@ -109,8 +183,7 @@ public class MonitoreoService {
     }
 
     /**
-     * Marca una alerta ACTIVA como RESUELTA y registra la fecha de resolución (UTC).
-     * No modifica el incidente que la alerta haya originado: se gestiona aparte.
+     * Marca una alerta ACTIVA como RESUELTA y registra la fecha de resolución.
      */
     public void resolverAlerta(String idAlerta) {
         if (idAlerta == null || idAlerta.isBlank()) {
@@ -148,7 +221,7 @@ public class MonitoreoService {
             return false;
         }
         Date fecha = lectura.getDate("fecha_y_hora");
-        LocalDateTime momento = LocalDateTime.ofInstant(fecha.toInstant(), ZoneOffset.UTC);
+        LocalDateTime momento = Fechas.local(fecha);
         if (momento.isBefore(regla.fechaVigenciaDesde())
                 || (regla.fechaVigenciaHasta() != null && momento.isAfter(regla.fechaVigenciaHasta()))) {
             return false;
@@ -182,6 +255,7 @@ public class MonitoreoService {
                 .append("id_regla", regla.idRegla())
                 .append("id_sensor", lectura.getString("id_sensor"))
                 .append("id_contenedor", lectura.getString("id_contenedor"))
+                .append("id_envio", lectura.getString("id_envio"))
                 .append("tipo", "LECTURA_FUERA_DE_RANGO")
                 .append("variable", regla.variable())
                 .append("valor_observado", valor(lectura, regla.variable()))
@@ -193,29 +267,19 @@ public class MonitoreoService {
                 .append("fecha", lectura.getDate("fecha_y_hora"));
     }
 
-    private int crearIncidente(Document lectura, Document alerta) {
-        String idAlerta = alerta.getString("id_alerta");
-        MongoCollection<Document> collection = database.getCollection("Incidentes");
-        if (collection.find(Filters.eq("id_alerta_origen", idAlerta)).first() != null) {
-            return 0;
-        }
-        Document incidente = new Document("id_incidente", "INC-" + UUID.randomUUID())
-                .append("id_alerta_origen", idAlerta)
+    private static Document crearIncidente(Document lectura, String tipo) {
+        return new Document("id_incidente", "INC-" + UUID.randomUUID())
+                .append("id_lectura_origen", lectura.getString("id_lectura"))
                 .append("id_sensor", lectura.getString("id_sensor"))
                 .append("id_contenedor", lectura.getString("id_contenedor"))
                 .append("id_envio", lectura.getString("id_envio"))
-                .append("tipo", "ANOMALIA_SENSOR")
-                .append("severidad", alerta.getString("severidad"))
+                .append("tipo", tipo)
+                .append("severidad", "ALTA")
                 .append("estado", "ABIERTO")
-                .append("descripcion", "Lectura fuera de rango según regla " + alerta.getString("id_regla"))
-                .append("fecha_inicio", alerta.getDate("fecha"))
+                .append("descripcion", "El sensor " + lectura.getString("id_sensor") + " ("
+                        + lectura.getString("tipo_sensor") + ") informó estado " + estadoSensor(lectura))
+                .append("fecha_inicio", lectura.getDate("fecha_y_hora"))
                 .append("ubicacion", lectura.get("posicion_gps"));
-        collection.insertOne(incidente);
-        return 1;
-    }
-
-    private boolean esAlta(String severidad) {
-        return "ALTA".equalsIgnoreCase(severidad) || "CRITICA".equalsIgnoreCase(severidad);
     }
 
     public record ProcessingResult(int alertasGeneradas, int incidentesGenerados) {

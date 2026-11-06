@@ -86,7 +86,11 @@ de listas numeradas (enums). Fechas en formato `AAAA-MM-DD`.
   sus sesiones en la misma transacción. Fechas con `LOCALTIMESTAMP` de
   PostgreSQL (zona de la sesión JDBC = hora de Argentina).
 - Contenedores con sus sensores (`AbmContenedoresService`), separado del ABM de
-  envíos. Cada contenedor debe tener un sensor GPS.
+  envíos. Cada contenedor debe tener un sensor GPS. `[3] > [5] > [5]` retira
+  un sensor (2026-11-06): cierra su vínculo (`fecha_hasta`, motivo), lo deja
+  `INACTIVO` y el simulador deja de generar sus lecturas, así que no abre
+  incidentes; no se puede retirar el único GPS. Modificar un contenedor
+  reemplaza solo los vínculos vigentes y conserva el historial.
 - Envíos: alta con `GenerarEnvioService` (finanzas en la misma transacción de
   PostgreSQL y luego proyección en Neo4j); modificación y baja lógica en
   `AbmEnviosService`.
@@ -94,31 +98,60 @@ de listas numeradas (enums). Fechas en formato `AAAA-MM-DD`.
 
 ### 2. Cuentas corrientes, facturación y finanzas — menú `[4]`
 
-Listar cuentas, cuenta propia, movimientos, registrar pago a proveedor u
-operador, cierre mensual de proveedores. El alta de un envío emite la factura
-al cliente y debita al cliente, al proveedor y al operador de cada tramo.
+Listar cuentas, cuenta propia, movimientos, registrar cobro de un cliente,
+registrar pago a proveedor u operador, cierre mensual de proveedores y
+operadores.
 
-- El **cierre mensual** se calcula sobre `movimiento_cuenta` cada vez que se
-  pide y **no se guarda** (la tabla `cierre_mensual_proveedor` se eliminó).
+- **Saldos con signo** desde el punto de vista de la empresa: positivo = a
+  favor (nos deben), negativo = en contra (debemos). `DEBITO` suma y `CREDITO`
+  resta. Cliente: factura = DEBITO, cobro = CREDITO. Proveedor / operador:
+  servicio contratado = CREDITO, pago = DEBITO. Se quitó `CHECK (saldo >= 0)`.
+- **Costos por tramo (G17 resuelto, 2026-11-06)**: `tramo.costo_operador` y
+  `tramo.costo_proveedor`; `tramo.costo` es la suma (CHECK). El alta pide ambos
+  y cada tercero recibe solo su parte. El desempeño de terceros también usa la
+  parte de cada uno. Los seeds reparten 60 % operador / 40 % proveedor.
+- **Cobros**: `pago.tipo_pago = 'COBRO'`, opcionalmente imputado a una factura.
+  No pueden superar lo que debe el cliente ni lo pendiente de la factura; la
+  factura pasa a `Pagado` al quedar saldada. Los pagos a terceros no pueden
+  superar lo adeudado.
+- **Cuenta propia** = suma de todas las cuentas, por tipo y neta.
+
+- El **cierre mensual** (proveedores y operadores: contratado, pagado, saldo
+  del período y saldo al cierre) se calcula sobre `movimiento_cuenta` cada vez
+  que se pide y **no se guarda**.
 - La **solicitud de reportes facturables** se retiró del alcance a pedido del
   usuario; no quedan restos en el modelo.
 
 ### 3. Monitoreo, IoT y seguimiento — menú `[5]`
 
-Simular lecturas, ABM de reglas, procesar alertas e incidentes, gestionar
-alertas activas (resolverlas), gestionar incidentes, consultas por contenedor
+Simular lecturas, ABM de reglas, procesar lecturas, gestionar
+alertas activas (resolverlas), gestionar incidentes sin resolver, consultas por contenedor
 (sensores, lecturas, alertas, incidentes, posiciones GPS) y seguimiento de
 envío por tramos.
 
 - Lecturas en `LecturasIoT` con GeoJSON `Point`; `id_envio` se resuelve por
   fecha en `envio_contenedor`.
-- Una alerta por lectura y regla (índice único `Alertas.id_alerta`); incidente
-  si la severidad es `ALTA` o `CRITICA`. Estados de incidente: `ABIERTO`,
-  `EN_TRATAMIENTO`, `RESUELTO`, `CERRADO`.
+- Cada lectura guarda el estado del sensor (`sensor.estado`, tomado de
+  PostgreSQL). El simulador genera lecturas para todos los sensores de
+  contenedores activos; las de sensores en `ERROR`/`INACTIVO` llevan calidad
+  `SENSOR_CON_FALLA`.
+- **Alertas**: una por lectura y regla (índice único `Alertas.id_alerta`), solo
+  para lecturas de sensores que funcionan.
+- **Incidentes (2026-11-06)**: ya no salen de las alertas. Una lectura con el
+  sensor en `ERROR` o `INACTIVO` abre un incidente `SENSOR_EN_ERROR` /
+  `SENSOR_INACTIVO` (severidad `ALTA`, `id_lectura_origen`); las lecturas
+  siguientes con la misma falla se asocian al incidente sin resolver del
+  sensor (`LecturasIoT.id_incidente`). Si el incidente se resuelve y la falla
+  sigue, se abre otro. Los operativos (demoras, daños, clima) vienen del seed.
+  `TEST-SENS-003` está en `ERROR` en el seed para demostrarlo al simular.
+- Estados de incidente: `ABIERTO`, `EN_TRATAMIENTO`, `RESUELTO`, `CERRADO`.
+  "Gestionar incidentes" lista los sin resolver (`ABIERTO` y `EN_TRATAMIENTO`).
 
 ### 4. Analítica, reportes y predicciones — menú `[6]`
 
-Todas las opciones aceptan un período opcional.
+Todas las opciones aceptan un período opcional y, al elegirlas, muestran un
+resumen corto de qué representan los datos (`DESCRIPCIONES_ANALITICA` en
+`MenuPrincipal`).
 
 ```text
 ANALISIS
@@ -127,9 +160,10 @@ ANALISIS
 [3]  Deteccion de anomalias de temperatura                   (MongoDB + PostgreSQL)
 [4]  Red de relaciones clientes - operadores - envios        (Neo4j)
 [5]  Desempeno historico de operadores y proveedores         (PostgreSQL + MongoDB)
-[6]  Prediccion de atrasos: calcular y guardar               (PostgreSQL + MongoDB)
+PREDICCIONES Y RIESGOS
+[6]  Prediccion de atrasos por envio (calcula y guarda)      (PostgreSQL + MongoDB)
+[7]  Riesgos por tramo: atrasos, alertas e incidentes        (PostgreSQL + MongoDB)
 REPORTES
-[7]  Reporte predictivo de atrasos y riesgos                 (MongoDB + PostgreSQL)
 [8]  Envios por pais, estado, cliente, demoras e incidentes  (PostgreSQL + MongoDB)
 [9]  Tiempos maximos y minimos de envio por cliente          (PostgreSQL)
 [10] Tiempos promedio de entrega                             (PostgreSQL)
@@ -138,8 +172,19 @@ REPORTES
 [13] Gasto mensual por cliente                               (PostgreSQL)
 ```
 
-`PrediccionesRiesgo` arranca vacía tras los seeds: ejecutar `[6]` antes que
-`[7]`.
+- `[6]` mira **hacia adelante, por envío**: recalcula la predicción de cada
+  envío activo, la guarda en `PrediccionesRiesgo`, la muestra con el estado
+  actual y lista los patrones cliente -> país que la sustentan.
+- `[7]` mira **hacia atrás, por tramo** (2026-11-06): agrupa los tramos por
+  `tramo.origen_pais -> tramo.destino_pais` (por ejemplo Argentina -> Brasil) y
+  muestra tramos atrasados, alertas e incidentes ocurridos mientras un envío
+  los recorría; permite ver el detalle de una ruta. Cada evento se atribuye al
+  tramo cuya ventana [salida real, llegada real] (abierta si sigue en viaje)
+  contiene su fecha. `puntaje = 0,6 x tasa de atraso + 0,4 x min(1, eventos
+  graves por tramo iniciado)`, con los mismos cortes de nivel que `[6]`.
+- `tramo.origen_pais` y `tramo.destino_pais` son nuevos; el alta de envíos los
+  pide (por defecto, el país del envío y el destino del tramo anterior). Las
+  alertas ahora guardan `id_envio` (antes solo las del seed).
 
 Definiciones acordadas:
 
@@ -232,9 +277,9 @@ Las bases se reinicializaron desde cero el 2026-11-05 y no tienen datos
 viejos. Secuencia (probada):
 
 ```powershell
-docker compose down -v                          # solo borra volúmenes tpoingdatosii_*
+docker compose --profile init down -v          # borra volúmenes tpoingdatosii_* y el contenedor neo4j-init
 docker compose up -d postgres mongodb neo4j     # PG y Mongo corren sus init en volúmenes nuevos
-docker compose --profile init up neo4j-init     # Neo4j NO se inicializa en un up común
+docker compose --profile init up --force-recreate neo4j-init  # Neo4j NO se inicializa en un up común
 .\scripts\seed-envio-prueba.ps1   # TEST-ENV-001..003, clientes 9001-9003, terceros 9101-9104 (PG + Neo4j)
 .\scripts\seed-analitica.ps1      # 24 envíos TEST-HIST-*, cliente 9004, terceros 9105-9107 (PG + Neo4j + MongoDB)
 .\scripts\seed-mensajes.ps1       # 13 mensajes TEST-MSG-* (MongoDB)
@@ -266,10 +311,10 @@ docker compose --profile init up neo4j-init     # Neo4j NO se inicializa en un u
 .\mvnw.cmd -DrunIntegrationTests=true test       # con las tres bases y los seeds cargados
 ```
 
-Última validación (2026-11-05, sobre las bases recién inicializadas): 82
-pruebas, 0 fallos, 0 errores, 0 omitidas. Las de integración se omiten solas
-si falta su seed y borran lo que crean. El cierre mensual no tiene prueba
-automática (se verificó en el menú). `mvnw package` genera
+Última validación (2026-11-06, sobre las bases recreadas desde cero con los
+scripts de init y los cuatro seeds): 110 pruebas, 0 fallos, 0 errores, 0
+omitidas. Las de integración se omiten solas si falta su seed y borran lo que
+crean. El cierre mensual se prueba en `FinanzasIntegrationTest`. `mvnw package` genera
 `dependency-reduced-pom.xml`, que no se versiona.
 
 ## Pendientes y fallas de diseño abiertas
@@ -277,21 +322,19 @@ automática (se verificó en el menú). `mvnw package` genera
 1. Historial de estados de envíos.
 2. Validar disponibilidad de contenedores para no asignarlos a dos envíos
    activos.
-3. G14: el simulador resuelve envíos con hora UTC y la terminal crea
-   asignaciones con hora local.
-4. G17: el costo de cada tramo se debita completo al proveedor y al operador
-   (la deuda con terceros es el doble del costo de los tramos). Requiere
-   decisión.
-5. G18: `TEST-CONT-001` y `TEST-CONT-003` no tienen sensor GPS.
-6. G19: las reglas de prueba rigen desde que se cargan, por lo que
+3. G18: `TEST-CONT-001` y `TEST-CONT-003` no tienen sensor GPS.
+4. G19: las reglas de prueba rigen desde que se cargan, por lo que
    `Procesar alertas` no evalúa lecturas históricas.
-7. Requisitos sin cubrir tras el retiro de los facturables: "Solicitud de
+5. Requisitos sin cubrir tras el retiro de los facturables: "Solicitud de
    reportes" (sección 2) y "Reportes operativos y analíticos parametrizados
    (facturables)" (sección 4).
-8. Referencias al nombre viejo `condiciones_necesarias_para_promocionar.md` en
+6. Referencias al nombre viejo `condiciones_necesarias_para_promocionar.md` en
    `AGENTS.md`, README y otros documentos.
 
-Resueltos el 2026-11-05: ABM de sesiones; G6 (índice sin campo `pais`); G13
+Resueltos el 2026-11-06: G14 (zona horaria única, `config/Fechas`:
+PostgreSQL en hora de Argentina, MongoDB convertido a esa hora; seeds de
+MongoDB con `-03:00`; JVM y pruebas con `America/Argentina/Buenos_Aires`) y G17
+(costos por tramo separados). Resueltos el 2026-11-05: ABM de sesiones; G6 (índice sin campo `pais`); G13
 (`tipo_persona = 'NATURAL'`); restos en la base local (factura 168, tercero 4,
 nodos huérfanos), eliminados al reinicializar.
 

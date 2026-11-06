@@ -11,6 +11,9 @@ import com.uade.tpo.model.dto.analitica.RankingRutaIncidentes;
 import com.uade.tpo.model.dto.analitica.ReporteEnvioFila;
 import com.uade.tpo.model.dto.analitica.ResultadoDesempeno;
 import com.uade.tpo.model.dto.analitica.RolTercero;
+import com.uade.tpo.model.dto.analitica.NivelRiesgo;
+import com.uade.tpo.model.dto.analitica.ResultadoRiesgoTramos;
+import com.uade.tpo.model.dto.analitica.RiesgoTramo;
 import com.uade.tpo.model.dto.analitica.CostoTransporte;
 import com.uade.tpo.model.dto.analitica.CriterioVolumen;
 import com.uade.tpo.model.dto.analitica.GastoMensualCliente;
@@ -96,6 +99,21 @@ class AnaliticaIntegrationTest {
         long espana = reportes.tiemposPromedioEntrega(HISTORICO, AgrupacionTiempo.PAIS_DESTINO).stream()
                 .filter(t -> t.grupo().startsWith("Esp")).count();
         assertEquals(1, espana, "España debe aparecer una sola vez (sin variantes mal codificadas)");
+    }
+
+    @Test
+    void riesgoPorTramoPoneArgentinaBrasilPrimeroConSusAlertasEIncidentes() {
+        ResultadoRiesgoTramos resultado = analitica.riesgoPorTramo(HISTORICO);
+
+        RiesgoTramo brasil = resultado.filas().get(0);
+        assertEquals("Argentina -> Brasil", brasil.ruta());
+        assertEquals(NivelRiesgo.ALTO, brasil.nivel());
+        assertTrue(brasil.alertas() > 0 && brasil.incidentes() > 0);
+        assertTrue(resultado.eventos().stream().anyMatch(e -> e.ruta().equals("Argentina -> Brasil")
+                && "SENSOR_INACTIVO".equals(e.evento().tipo())));
+        RiesgoTramo local = resultado.filas().stream()
+                .filter(r -> r.ruta().equals("Argentina -> Argentina")).findFirst().orElseThrow();
+        assertEquals(NivelRiesgo.BAJO, local.nivel());
     }
 
     @Test

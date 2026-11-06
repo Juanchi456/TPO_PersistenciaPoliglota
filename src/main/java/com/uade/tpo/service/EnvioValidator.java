@@ -98,13 +98,29 @@ final class EnvioValidator {
                     || item.destino() == null || item.destino().isBlank()) {
                 throw new IllegalArgumentException("El tramo " + item.orden() + " debe tener origen y destino");
             }
+            if (item.origenPais() == null || item.origenPais().isBlank()
+                    || item.destinoPais() == null || item.destinoPais().isBlank()) {
+                throw new IllegalArgumentException("El tramo " + item.orden() + " debe tener país de origen y de destino");
+            }
             if (item.idProveedor() != null && !isActive(suppliers.findById(item.idProveedor()))) {
                 throw new IllegalArgumentException("El proveedor del tramo no existe o está inactivo");
             }
             if (item.idOperadorLogistico() != null && !isActive(operators.findById(item.idOperadorLogistico()))) {
                 throw new IllegalArgumentException("El operador logístico del tramo no existe o está inactivo");
             }
+            validarCosto(item.orden(), "operador logístico", item.idOperadorLogistico(), item.costoOperador());
+            validarCosto(item.orden(), "proveedor", item.idProveedor(), item.costoProveedor());
             MedioTransporte.fromValue(item.medioTransporte());
+        }
+    }
+
+    /** Cada tercero asignado a un tramo debe tener su costo, y no puede haber costo sin tercero. */
+    private static void validarCosto(Integer orden, String rol, Integer idTercero, java.math.BigDecimal costo) {
+        if (idTercero == null && costo != null && costo.signum() != 0) {
+            throw new IllegalArgumentException("El tramo " + orden + " tiene costo de " + rol + " pero no tiene " + rol);
+        }
+        if (idTercero != null && (costo == null || costo.signum() <= 0)) {
+            throw new IllegalArgumentException("El costo del " + rol + " del tramo " + orden + " debe ser mayor que cero");
         }
     }
 

@@ -54,13 +54,20 @@ El alta de un envío ejecuta estos efectos financieros en una única transacció
 de PostgreSQL:
 
 * factura emitida y detalle para el cliente;
-* débito en la cuenta corriente del cliente;
-* débitos por obligaciones de cada proveedor y operador asignado a un tramo;
-* cuentas corrientes creadas automáticamente por tercero y tipo;
-* registro de pagos a proveedores u operadores como créditos;
-* consulta y gestión de cuentas corrientes y movimientos;
-* cierre mensual por proveedor y período, con el total adeudado a todos los
-  proveedores, calculado sobre los movimientos de cuenta (no se guarda);
+* factura cargada en la cuenta corriente del cliente (saldo a favor);
+* servicio contratado a cada operador y proveedor de un tramo, cada uno por su
+  propio costo (`costo_operador`, `costo_proveedor`), como saldo en contra;
+* cuentas corrientes creadas automáticamente por tercero y tipo.
+
+Fuera del alta (menú `[4]`):
+
+* cobros a clientes, opcionalmente imputados a una factura, sin superar lo que
+  debe el cliente;
+* pagos a proveedores u operadores, sin superar lo adeudado;
+* consulta de cuentas corrientes y movimientos con saldo con signo
+  (+ a favor, - en contra) y cuenta propia como suma de todas las cuentas;
+* cierre mensual de proveedores y operadores por período, con el total
+  adeudado, calculado sobre los movimientos de cuenta (no se guarda);
 * solicitud de reportes facturables: retirada del alcance (2026-11-06).
 
 La proyección en Neo4j se realiza después de confirmar esa transacción. Si
@@ -111,11 +118,16 @@ falla la facturación o una cuenta corriente, el envío tampoco se confirma.
    - Evitar alertas duplicadas para el mismo evento.
 
 5. **Generar y administrar incidentes**
-   - Crear un incidente cuando una alerta represente un problema operativo.
-   - Asociarlo con sensor, contenedor, envío, cliente, país y coordenadas.
-   - Evitar duplicar incidentes abiertos para la misma condición.
+   - Las alertas no generan incidentes. Un incidente se crea cuando una lectura
+     informa que el sensor está en `ERROR` o `INACTIVO`
+     (`SENSOR_EN_ERROR` / `SENSOR_INACTIVO`). Los incidentes operativos
+     (demoras, daños, clima) vienen cargados en la base.
+   - Asociarlo con la lectura de origen, sensor, contenedor, envío y coordenadas.
+   - Evitar duplicar incidentes: mientras el incidente del sensor siga sin
+     resolver, las lecturas con la misma falla se asocian a él.
    - Permitir estados `ABIERTO`, `EN_TRATAMIENTO`, `RESUELTO` y `CERRADO`.
-   - Listar incidentes abiertos y actualizar su estado desde la terminal.
+   - Listar incidentes sin resolver (`ABIERTO`, `EN_TRATAMIENTO`) y actualizar
+     su estado desde la terminal.
 
 6. **Implementar las consultas operativas**
    - Seleccionar primero un contenedor.
@@ -168,12 +180,12 @@ Implementado en el menú `[6] Analitica, reportes y predicciones` (detalle en
 |---|---|---|
 | Ranking de rutas con mayor cantidad de incidentes | [2] | PostgreSQL + MongoDB |
 | Ranking de clientes por volumen transportado | [1] | PostgreSQL |
-| Predicción de atrasos (predicción fija) | [6] y [7] | PostgreSQL + MongoDB |
+| Predicción de atrasos (predicción fija) | [6] | PostgreSQL + MongoDB |
 | Red de relaciones entre clientes, operadores y envíos | [4] | Neo4j |
 | Análisis histórico de desempeño | [5] | PostgreSQL + MongoDB |
 | Detección de anomalías de temperatura | [3] | MongoDB + PostgreSQL |
 | Reportes operativos y analíticos parametrizados (facturables) | Retirado del alcance | - |
-| Reportes de análisis predictivos (atrasos y riesgos) | [7] | MongoDB + PostgreSQL |
+| Reportes de análisis predictivos (atrasos y riesgos) | [6] por envío y [7] por tramo entre países | PostgreSQL + MongoDB |
 | Reporte de envíos (país - estado - cliente - demorados - incidentes abiertos) | [8] | PostgreSQL + MongoDB |
 | Tiempos máximos y mínimos de envío por cliente | [9] | PostgreSQL |
 | Promedio de incidentes por país / estado / cliente | [11] | PostgreSQL + MongoDB |

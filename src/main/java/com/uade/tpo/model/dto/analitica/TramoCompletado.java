@@ -19,8 +19,19 @@ public record TramoCompletado(
         LocalDateTime llegadaReal,
         LocalDateTime llegadaEstimada,
         BigDecimal costo,
-        BigDecimal diasDemora
+        BigDecimal diasDemora,
+        BigDecimal costoOperador,
+        BigDecimal costoProveedor
 ) {
+    /** Tramo cuyo costo total corresponde por igual a su operador y a su proveedor (pruebas). */
+    public TramoCompletado(String idTramo, String idEnvio, String medioTransporte, Integer idOperador,
+                           String operador, Integer idProveedor, String proveedor, LocalDateTime salidaReal,
+                           LocalDateTime llegadaReal, LocalDateTime llegadaEstimada, BigDecimal costo,
+                           BigDecimal diasDemora) {
+        this(idTramo, idEnvio, medioTransporte, idOperador, operador, idProveedor, proveedor, salidaReal,
+                llegadaReal, llegadaEstimada, costo, diasDemora, costo, costo);
+    }
+
     public boolean aTiempo() {
         return diasDemora == null || diasDemora.signum() <= 0;
     }

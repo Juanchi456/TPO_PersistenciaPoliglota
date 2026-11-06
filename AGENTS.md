@@ -1,3 +1,3 @@
 El proyecto que se está desarrollando es un proyecto académico. La implementación y el modelado de datos debe estar construído en base a esta premisa, de manera que, los requerimientos se puedan cumplir a través de una aplicación en terminal. No se deberá implementar una arquitectura de eventos ni manejo de idempotencia; cuando una lectura o escritura consista de más de un motor de base de datos, se harán una tras la otra, sin patrones saga que manejen eventos.
-El proyecto deberá poder cumplir todos y cada uno de los requerimientos funcionales establecidos en el archivo "condiciones_necesarias_para_promocionar".
+El proyecto deberá poder cumplir todos y cada uno de los requerimientos funcionales establecidos en el archivo "condiciones_necesarias_para_promocionar" y en "requerimientos.md".
 Si alguna parte del modelado y del diseño es insuficiente y se detecta, comunicarlo. Encontrar una falla en el diseño anterior no es un problema, es una victoria.

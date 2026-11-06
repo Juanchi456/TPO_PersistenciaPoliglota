@@ -1,10 +1,12 @@
 package com.uade.tpo.repository.mongo;
 
+import com.uade.tpo.config.Fechas;
 import com.mongodb.MongoException;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
 import com.uade.tpo.config.DatabaseConnectionManager;
 import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
+import com.uade.tpo.model.dto.analitica.EventoMonitoreo;
 import com.uade.tpo.model.dto.analitica.IncidenteFechado;
 import com.uade.tpo.model.dto.analitica.LecturaAnomala;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
@@ -97,7 +99,7 @@ public class MongoTelemetriaAnaliticaRepository implements TelemetriaAnaliticaRe
             for (Document row : database.get().getCollection("LecturasIoT").aggregate(pipeline)) {
                 Date fecha = row.getDate("fecha_y_hora");
                 result.add(new LecturaAnomala(row.getString("id_lectura"),
-                        fecha == null ? null : LocalDateTime.ofInstant(fecha.toInstant(), ZoneOffset.UTC),
+                        fecha == null ? null : Fechas.local(fecha),
                         row.getString("id_sensor"), row.getString("id_contenedor"), row.getString("id_envio"),
                         numero(row, "temperatura"), numero(row, "media"), numero(row, "desvio"),
                         numero(row, "z"), ((Number) row.get("lecturas")).longValue()));
@@ -138,13 +140,43 @@ public class MongoTelemetriaAnaliticaRepository implements TelemetriaAnaliticaRe
                             .append("fecha_inicio", 1).append("severidad", 1))) {
                 Date fecha = row.getDate("fecha_inicio");
                 result.add(new IncidenteFechado(row.getString("id_incidente"), row.getString("id_envio"),
-                        fecha == null ? null : LocalDateTime.ofInstant(fecha.toInstant(), ZoneOffset.UTC),
+                        fecha == null ? null : Fechas.local(fecha),
                         row.getString("severidad")));
             }
             return result;
         } catch (MongoException ex) {
             throw new RepositoryException("No se pudieron consultar las fechas de los incidentes", ex);
         }
+    }
+
+    @Override
+    public List<EventoMonitoreo> eventosDeEnvios(Collection<String> idsEnvio) {
+        List<EventoMonitoreo> result = new ArrayList<>();
+        if (idsEnvio.isEmpty()) {
+            return result;
+        }
+        try {
+            for (Document row : database.get().getCollection("Alertas").find(Filters.in("id_envio", idsEnvio))) {
+                Object valor = row.get("valor_observado");
+                result.add(new EventoMonitoreo(EventoMonitoreo.Clase.ALERTA, row.getString("id_alerta"),
+                        row.getString("id_envio"), utc(row.getDate("fecha")),
+                        row.getString("variable") + " " + row.get("operador") + " " + row.get("umbral"),
+                        row.getString("severidad"), row.getString("estado"),
+                        valor == null ? null : "valor " + valor + " " + row.get("unidad")));
+            }
+            for (Document row : database.get().getCollection("Incidentes").find(Filters.in("id_envio", idsEnvio))) {
+                result.add(new EventoMonitoreo(EventoMonitoreo.Clase.INCIDENTE, row.getString("id_incidente"),
+                        row.getString("id_envio"), utc(row.getDate("fecha_inicio")), row.getString("tipo"),
+                        row.getString("severidad"), row.getString("estado"), row.getString("descripcion")));
+            }
+            return result;
+        } catch (MongoException ex) {
+            throw new RepositoryException("No se pudieron consultar las alertas e incidentes de los envíos", ex);
+        }
+    }
+
+    private static LocalDateTime utc(Date fecha) {
+        return fecha == null ? null : Fechas.local(fecha);
     }
 
     @Override
@@ -166,7 +198,7 @@ public class MongoTelemetriaAnaliticaRepository implements TelemetriaAnaliticaRe
             }
             Date fecha = row.getDate("fecha_y_hora");
             return Optional.of(new UbicacionGps(
-                    fecha == null ? null : LocalDateTime.ofInstant(fecha.toInstant(), ZoneOffset.UTC),
+                    fecha == null ? null : Fechas.local(fecha),
                     coordenadas.get(0).doubleValue(), coordenadas.get(1).doubleValue(),
                     row.getString("id_contenedor"), row.getString("id_sensor")));
         } catch (MongoException ex) {
@@ -212,6 +244,6 @@ public class MongoTelemetriaAnaliticaRepository implements TelemetriaAnaliticaRe
     }
 
     private static Date inicioDelDia(LocalDateTime momento) {
-        return Date.from(momento.toInstant(ZoneOffset.UTC));
+        return Fechas.instante(momento);
     }
 }

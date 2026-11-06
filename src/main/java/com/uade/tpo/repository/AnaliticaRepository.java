@@ -59,4 +59,9 @@ public interface AnaliticaRepository {
 
     /** Todos los tramos de un envío ordenados por número de orden (vacía si no tiene tramos). */
     List<TramoEnvio> tramosDeEnvio(String idEnvio);
+
+    /** Tramos (con países y fechas) de los envíos no cancelados creados en el período. */
+    default List<com.uade.tpo.model.dto.analitica.TramoRuta> tramosConRuta(PeriodoConsulta periodo) {
+        throw new UnsupportedOperationException("tramosConRuta");
+    }
 }

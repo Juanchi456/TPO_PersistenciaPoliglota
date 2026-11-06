@@ -35,13 +35,13 @@ SET c.codigo_internacional = contenedor.codigo, c.tipo = contenedor.tipo,
     c.capacidad = contenedor.capacidad, c.estado = 'ACTIVO';
 
 UNWIND [
-  {id: 'TEST-SENS-001', serie: 'TEST-SER-001', tipo: 'TEMPERATURA'},
-  {id: 'TEST-SENS-002', serie: 'TEST-SER-002', tipo: 'GPS'},
-  {id: 'TEST-SENS-003', serie: 'TEST-SER-003', tipo: 'HUMEDAD'}
+  {id: 'TEST-SENS-001', serie: 'TEST-SER-001', tipo: 'TEMPERATURA', estado: 'ACTIVO'},
+  {id: 'TEST-SENS-002', serie: 'TEST-SER-002', tipo: 'GPS', estado: 'ACTIVO'},
+  {id: 'TEST-SENS-003', serie: 'TEST-SER-003', tipo: 'HUMEDAD', estado: 'ERROR'}
 ] AS sensor
 MERGE (s:Sensor {id_sensor: sensor.id})
 SET s.numero_serie = sensor.serie, s.tipo = sensor.tipo,
-    s.estado_actual = 'ACTIVO', s.bateria_actual = 95.0;
+    s.estado_actual = sensor.estado, s.bateria_actual = 95.0;
 
 UNWIND [
   {envio: 'TEST-ENV-001', cliente: 9001, tracking: 'TEST-TRACK-001', creado: '2026-11-01',
@@ -71,17 +71,20 @@ WITH e, dato
 MATCH (contenedor:Contenedor {id_contenedor: dato.contenedor})
 MERGE (e)-[:USA]->(contenedor);
 
+// Tramos con lugares, países y costo de cada tercero, iguales a PostgreSQL.
 UNWIND [
-  {id: 'TEST-TRAMO-001-A', envio: 'TEST-ENV-001', orden: 1, medio: 'CAMION', estado: 'PENDIENTE', costo: 500.0, operador: 9102, proveedor: 9101},
-  {id: 'TEST-TRAMO-001-B', envio: 'TEST-ENV-001', orden: 2, medio: 'BARCO', estado: 'PENDIENTE', costo: 700.0, operador: 9104, proveedor: 9103},
-  {id: 'TEST-TRAMO-002-A', envio: 'TEST-ENV-002', orden: 1, medio: 'CAMION', estado: 'EN_CURSO', costo: 800.0, operador: 9102, proveedor: 9101},
-  {id: 'TEST-TRAMO-002-B', envio: 'TEST-ENV-002', orden: 2, medio: 'AVION', estado: 'PENDIENTE', costo: 900.0, operador: 9104, proveedor: 9103},
-  {id: 'TEST-TRAMO-003-A', envio: 'TEST-ENV-003', orden: 1, medio: 'CAMION', estado: 'PENDIENTE', costo: 400.0, operador: 9102, proveedor: 9101},
-  {id: 'TEST-TRAMO-003-B', envio: 'TEST-ENV-003', orden: 2, medio: 'BARCO', estado: 'PENDIENTE', costo: 500.0, operador: 9104, proveedor: 9103}
+  {id: 'TEST-TRAMO-001-A', envio: 'TEST-ENV-001', orden: 1, medio: 'CAMION', estado: 'PENDIENTE', origen: 'Buenos Aires', origenPais: 'Argentina', destino: 'Puerto de Buenos Aires', destinoPais: 'Argentina', costo: 500.0, costoOperador: 300.0, costoProveedor: 200.0, operador: 9102, proveedor: 9101},
+  {id: 'TEST-TRAMO-001-B', envio: 'TEST-ENV-001', orden: 2, medio: 'BARCO', estado: 'PENDIENTE', origen: 'Puerto de Buenos Aires', origenPais: 'Argentina', destino: 'Madrid', destinoPais: 'España', costo: 700.0, costoOperador: 420.0, costoProveedor: 280.0, operador: 9104, proveedor: 9103},
+  {id: 'TEST-TRAMO-002-A', envio: 'TEST-ENV-002', orden: 1, medio: 'CAMION', estado: 'EN_CURSO', origen: 'Cordoba', origenPais: 'Argentina', destino: 'Aeropuerto de Cordoba', destinoPais: 'Argentina', costo: 800.0, costoOperador: 480.0, costoProveedor: 320.0, operador: 9102, proveedor: 9101},
+  {id: 'TEST-TRAMO-002-B', envio: 'TEST-ENV-002', orden: 2, medio: 'AVION', estado: 'PENDIENTE', origen: 'Aeropuerto de Cordoba', origenPais: 'Argentina', destino: 'Lisboa', destinoPais: 'Portugal', costo: 900.0, costoOperador: 540.0, costoProveedor: 360.0, operador: 9104, proveedor: 9103},
+  {id: 'TEST-TRAMO-003-A', envio: 'TEST-ENV-003', orden: 1, medio: 'CAMION', estado: 'PENDIENTE', origen: 'Rosario', origenPais: 'Argentina', destino: 'Puerto de Rosario', destinoPais: 'Argentina', costo: 400.0, costoOperador: 240.0, costoProveedor: 160.0, operador: 9102, proveedor: 9101},
+  {id: 'TEST-TRAMO-003-B', envio: 'TEST-ENV-003', orden: 2, medio: 'BARCO', estado: 'PENDIENTE', origen: 'Puerto de Rosario', origenPais: 'Argentina', destino: 'Paris', destinoPais: 'Francia', costo: 500.0, costoOperador: 300.0, costoProveedor: 200.0, operador: 9104, proveedor: 9103}
 ] AS dato
 MERGE (t:Tramo {id_tramo: dato.id})
 SET t.id_envio = dato.envio, t.orden = dato.orden, t.medio_transporte = dato.medio,
-    t.estado = dato.estado, t.costo = dato.costo
+    t.estado = dato.estado, t.origen = dato.origen, t.origen_pais = dato.origenPais,
+    t.destino = dato.destino, t.destino_pais = dato.destinoPais, t.costo = dato.costo,
+    t.costo_operador = dato.costoOperador, t.costo_proveedor = dato.costoProveedor
 WITH t, dato
 MATCH (e:Envio {id_envio: dato.envio})
 MERGE (e)-[:TIENE_TRAMO {orden: dato.orden}]->(t)

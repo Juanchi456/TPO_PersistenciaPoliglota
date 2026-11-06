@@ -129,9 +129,9 @@ Cada tramo puede contener:
 * Medio de transporte.
 * Fechas de salida y llegada planificadas y reales.
 * Estado.
-* Costo.
-* Operador logístico.
-* Proveedor.
+* Operador logístico y su costo.
+* Proveedor y su costo.
+* Costo total (suma de ambos).
 * Vehículo, si corresponde.
 
 Los órdenes deben ser consecutivos (`1, 2, 3, ...`), sin faltantes ni
@@ -177,18 +177,21 @@ Al confirmar:
 
 * Se crea una factura emitida al cliente, una sola vez por envío y período.
 * Se crea el detalle de la factura asociado al envío.
-* Se registra un débito en la cuenta corriente del cliente por el costo total.
-* Cada tramo con costo genera una obligación débito en la cuenta corriente del
-  proveedor y del operador logístico asignados.
+* Se registra un DEBITO en la cuenta corriente del cliente por el costo total
+  del envío (saldo a favor de la empresa).
+* Cada tramo genera un CREDITO (servicio contratado, saldo en contra) en la
+  cuenta del operador por `costo_operador` y en la del proveedor por
+  `costo_proveedor`.
 * Neo4j se actualiza después del `commit` de PostgreSQL.
 
-Los pagos a proveedores y operadores se registran como créditos contra sus
-cuentas corrientes. El sistema rechaza pagos superiores al saldo pendiente.
+Los pagos a proveedores y operadores se registran como DEBITO en sus cuentas
+y no pueden superar lo adeudado. Los cobros a clientes se registran como
+CREDITO y no pueden superar lo que debe el cliente. Los saldos se expresan desde el punto de vista de la empresa: positivo = a favor (el tercero nos debe), negativo = en contra (le debemos).
 
 La gestión financiera permite consultar las cuentas corrientes y su historial
-de movimientos. Además, el cierre de la cuenta propia consolida los débitos y
-créditos de proveedores y operadores del período y conserva el detalle de cada
-obligación, incluyendo tercero, envío y concepto del tramo. La solicitud de
+de movimientos. La cuenta propia suma las cuentas de clientes, proveedores y
+operadores. El cierre mensual muestra, por proveedor y operador, lo contratado,
+lo pagado y el saldo al cierre del período. La solicitud de
 reportes queda fuera de este alcance y se implementará junto con el módulo de
 analítica, reportes y predicciones.
 
@@ -274,9 +277,9 @@ Crear envío
     -> Registrar obligaciones con operadores
 ```
 
-La empresa emite una factura al cliente, generando un débito en su cuenta
-corriente. Los servicios contratados generan costos y saldos a pagar a
-proveedores y operadores, que luego se registran como pagos.
+La empresa emite una factura al cliente, que queda a favor en su cuenta
+corriente hasta que se cobra. Los servicios contratados generan saldos en
+contra con proveedores y operadores, que se cancelan al registrar los pagos.
 
 La única factura comercial que se requiere generar es la factura emitida al
 cliente. Los pagos a proveedores y operadores se registran como obligaciones y

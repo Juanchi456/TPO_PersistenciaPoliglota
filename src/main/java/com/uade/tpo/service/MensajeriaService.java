@@ -1,5 +1,6 @@
 package com.uade.tpo.service;
 
+import com.uade.tpo.config.Fechas;
 import com.uade.tpo.model.dto.mensajeria.Direccion;
 import com.uade.tpo.model.dto.mensajeria.MensajeChat;
 import com.uade.tpo.model.dto.mensajeria.Parte;
@@ -41,7 +42,7 @@ public class MensajeriaService {
 
     public MensajeriaService() {
         this(new JdbcClienteRepository(), new JdbcTerceroRepository("PROVEEDOR"),
-                new JdbcTerceroRepository("OPERADOR_LOGISTICO"), new MongoMensajeRepository(), Clock.systemUTC());
+                new JdbcTerceroRepository("OPERADOR_LOGISTICO"), new MongoMensajeRepository(), Clock.system(Fechas.ZONA));
     }
 
     public MensajeriaService(ClienteRepository clientes, ProveedorRepository proveedores,

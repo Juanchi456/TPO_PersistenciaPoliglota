@@ -1,5 +1,6 @@
 package com.uade.tpo.service;
 
+import com.uade.tpo.config.Fechas;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.uade.tpo.config.DatabaseConnectionManager;
@@ -15,7 +16,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Genera lecturas reproducibles para probar el flujo IoT desde la terminal.
+ * Genera lecturas reproducibles para probar el flujo IoT desde la terminal, para los
+ * sensores vinculados hoy a contenedores activos (los retirados no generan lecturas).
+ * Cada lectura informa el estado del sensor registrado en PostgreSQL. Un sensor
+ * en ERROR o INACTIVO sigue reportando su estado (con calidad SENSOR_CON_FALLA):
+ * esas lecturas no se evalúan contra las reglas y abren un incidente.
  */
 public class SimuladorIoTService {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SimuladorIoTService.class);
@@ -40,24 +45,27 @@ public class SimuladorIoTService {
         }
 
         List<Document> lecturas = new ArrayList<>();
-        int sensoresActivos = 0;
-        LocalDateTime base = LocalDateTime.now(ZoneOffset.UTC).withNano(0);
+        int sensores = 0;
+        int sensoresConFalla = 0;
+        LocalDateTime base = Fechas.ahora().withNano(0);
 
         for (ContenedorAggregate aggregate : contenedores.listar()) {
             if (!"ACTIVO".equalsIgnoreCase(aggregate.contenedor().estado())) {
                 continue;
             }
             for (Sensor sensor : aggregate.sensores()) {
-                if (!"ACTIVO".equalsIgnoreCase(sensor.estadoActual())) {
-                    continue;
+                boolean conFalla = MonitoreoService.FALLAS_SENSOR.containsKey(
+                        sensor.estadoActual() == null ? "" : sensor.estadoActual().toUpperCase());
+                sensores++;
+                if (conFalla) {
+                    sensoresConFalla++;
                 }
-                sensoresActivos++;
                 for (int ronda = 1; ronda <= cantidadRondas; ronda++) {
-                    boolean anomalia = ronda % 3 == 0;
+                    boolean anomalia = !conFalla && ronda % 3 == 0;
                     LocalDateTime fecha = base.plusMinutes(ronda);
                     String idEnvio = contenedores.envioId(
                             aggregate.contenedor().idContenedor(), fecha).orElse(null);
-                    Document lectura = crearLectura(aggregate, sensor, fecha, ronda, anomalia, idEnvio);
+                    Document lectura = crearLectura(aggregate, sensor, fecha, ronda, anomalia, conFalla, idEnvio);
                     lecturas.add(lectura);
                 }
             }
@@ -67,15 +75,16 @@ public class SimuladorIoTService {
             MongoCollection<Document> collection = database.getCollection("LecturasIoT");
             collection.insertMany(lecturas);
         }
-        log.info("Simulación IoT: {} lectura(s) para {} sensor(es) activo(s) ({} ronda(s))",
-                lecturas.size(), sensoresActivos, cantidadRondas);
+        log.info("Simulación IoT: {} lectura(s) para {} sensor(es), {} con falla ({} ronda(s))",
+                lecturas.size(), sensores, sensoresConFalla, cantidadRondas);
         MonitoreoService.ProcessingResult processing = monitoreo.procesarLecturas();
-        return new SimulationResult(lecturas.size(), sensoresActivos,
+        return new SimulationResult(lecturas.size(), sensores, sensoresConFalla,
                 processing.alertasGeneradas(), processing.incidentesGenerados());
     }
 
     private Document crearLectura(ContenedorAggregate aggregate, Sensor sensor,
-                                  LocalDateTime fecha, int ronda, boolean anomalia, String idEnvio) {
+                                  LocalDateTime fecha, int ronda, boolean anomalia, boolean conFalla,
+                                  String idEnvio) {
         double temperatura = anomalia ? 12.0 : 4.0 + ronda;
         double humedad = anomalia ? 95.0 : 55.0 + ronda;
         double vibracion = anomalia ? 8.0 : 1.0;
@@ -91,7 +100,7 @@ public class SimuladorIoTService {
                 .append("coordinates", List.of(longitud, latitud));
 
         return new Document("id_lectura", "LECT-" + UUID.randomUUID())
-                .append("fecha_y_hora", Date.from(fecha.toInstant(ZoneOffset.UTC)))
+                .append("fecha_y_hora", Fechas.instante(fecha))
                 .append("id_sensor", sensor.idSensor())
                 .append("id_contenedor", aggregate.contenedor().idContenedor())
                 .append("id_envio", idEnvio)
@@ -102,10 +111,11 @@ public class SimuladorIoTService {
                 .append("nivel_de_bateria", bateria)
                 .append("posicion_gps", posicion)
                 .append("sensor", sensorDocument)
-                .append("calidad", anomalia ? "FUERA_DE_RANGO_POTENCIAL" : "VALIDA");
+                .append("calidad", conFalla ? "SENSOR_CON_FALLA"
+                        : anomalia ? "FUERA_DE_RANGO_POTENCIAL" : "VALIDA");
     }
 
-    public record SimulationResult(int lecturasGeneradas, int sensoresActivos,
+    public record SimulationResult(int lecturasGeneradas, int sensores, int sensoresConFalla,
                                    int alertasGeneradas, int incidentesGenerados) {
     }
 }

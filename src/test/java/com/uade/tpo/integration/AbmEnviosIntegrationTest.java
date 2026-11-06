@@ -67,6 +67,16 @@ class AbmEnviosIntegrationTest {
                 s.setString(1, ID);
                 s.executeUpdate();
             }
+            // El cliente de la prueba y su cuenta corriente no deben sumar en la cuenta propia.
+            for (String sql : java.util.List.of(
+                    "DELETE FROM cuenta_corriente WHERE COALESCE(id_tercero, id_cliente)=?",
+                    "DELETE FROM tercero_rol WHERE id_tercero=?",
+                    "DELETE FROM tercero WHERE id_tercero=?")) {
+                try (PreparedStatement s = c.prepareStatement(sql)) {
+                    s.setInt(1, clientId);
+                    s.executeUpdate();
+                }
+            }
             try (PreparedStatement s = c.prepareStatement("DELETE FROM sensor WHERE id_sensor=?")) {
                 s.setString(1, ID + "-SENS");
                 s.executeUpdate();
@@ -87,6 +97,8 @@ class AbmEnviosIntegrationTest {
                         Map.of("id", ID + "-CONT")).consume();
                 session.run("MATCH (s:Sensor {id_sensor:$id}) DETACH DELETE s",
                         Map.of("id", ID + "-SENS")).consume();
+                session.run("MATCH (c:Cliente {id_cliente:$id}) DETACH DELETE c",
+                        Map.of("id", clientId)).consume();
             }
             DatabaseConnectionManager.getInstance().close();
         }
@@ -111,8 +123,8 @@ class AbmEnviosIntegrationTest {
                 java.util.List.of(),
                 java.util.List.of(new EnvioContenedor(ID, containerId, now, null)),
                 java.util.List.of(),
-                java.util.List.of(new Tramo(segmentId, ID, 1, "CAMION", "Rosario", "Puerto de Rosario",
-                        now, null, now.plusHours(5), null, "PENDIENTE", BigDecimal.TEN, null, null)));
+                java.util.List.of(new Tramo(segmentId, ID, 1, "CAMION", "Rosario", "Argentina", "Puerto de Rosario", "Argentina",
+                        now, null, now.plusHours(5), null, "PENDIENTE", null, null, null, null)));
 
         service.alta(aggregate);
         assertEquals(1, postgresCount("SELECT count(*) FROM envio_contenedor WHERE id_envio=?", ID));

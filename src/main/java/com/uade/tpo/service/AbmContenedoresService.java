@@ -66,6 +66,27 @@ public class AbmContenedoresService {
         return containers.findEnvioId(idContenedor, fecha);
     }
 
+    /**
+     * Retira (da de baja) un sensor del contenedor. Deja de estar vinculado, por lo que el
+     * simulador ya no genera lecturas suyas y no abre incidentes por su estado INACTIVO.
+     * No se puede retirar el único sensor GPS del contenedor.
+     */
+    public void retirarSensor(String idContenedor, String idSensor, String motivo) {
+        ContenedorAggregate actual = buscar(idContenedor);
+        var sensor = actual.sensores().stream().filter(s -> s.idSensor().equals(idSensor)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("El sensor " + idSensor
+                        + " no está vinculado al contenedor " + idContenedor));
+        long gps = actual.sensores().stream().filter(s -> "GPS".equalsIgnoreCase(s.tipo())).count();
+        if ("GPS".equalsIgnoreCase(sensor.tipo()) && gps <= 1) {
+            throw new IllegalArgumentException("No se puede retirar el único sensor GPS del contenedor");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new IllegalArgumentException("Debe indicar el motivo del retiro");
+        }
+        containers.retirarSensor(idContenedor, idSensor, motivo.trim(), LocalDateTime.now());
+        if (graph != null) graph.upsert(buscar(idContenedor));
+    }
+
     public void baja(String id) {
         containers.delete(id);
         if (graph != null) graph.deactivate(id);

@@ -21,6 +21,11 @@ import com.uade.tpo.model.dto.analitica.RolTercero;
 import com.uade.tpo.model.dto.analitica.TiempoEnvioCliente;
 import com.uade.tpo.model.dto.analitica.TiempoPromedioEntrega;
 import com.uade.tpo.model.dto.analitica.TramoCompletado;
+import com.uade.tpo.model.dto.analitica.EventoMonitoreo;
+import com.uade.tpo.model.dto.analitica.NivelRiesgo;
+import com.uade.tpo.model.dto.analitica.ResultadoRiesgoTramos;
+import com.uade.tpo.model.dto.analitica.RiesgoTramo;
+import com.uade.tpo.model.dto.analitica.TramoRuta;
 import com.uade.tpo.repository.AnaliticaRepository;
 import com.uade.tpo.repository.TelemetriaAnaliticaRepository;
 import org.junit.jupiter.api.Test;
@@ -194,6 +199,57 @@ class AnaliticaCrossDbServiceTest {
         assertFalse(telemetria.consultoFechas);
     }
 
+    @Test
+    void riesgoPorTramoAtribuyeAlertasEIncidentesAlTramoEnViajeYPuntuaLaRuta() {
+        relacional.tramosRuta = List.of(
+                tramoRuta("A-T1", "A", 1, "Argentina", "Argentina", dia(1), dia(2), dia(2)),
+                tramoRuta("A-T2", "A", 2, "Argentina", "Brasil", dia(3), dia(10), dia(12)),
+                tramoRuta("B-T1", "B", 1, "Argentina", "Brasil", dia(5), dia(8), null));
+        telemetria.eventos = List.of(
+                evento(EventoMonitoreo.Clase.INCIDENTE, "I1", "A", dia(5), "ALTA", "ABIERTO"),
+                evento(EventoMonitoreo.Clase.ALERTA, "AL1", "A", dia(1).plusHours(12), "MEDIA", "ACTIVA"),
+                evento(EventoMonitoreo.Clase.ALERTA, "AL2", "B", dia(20), "ALTA", "RESUELTA"),
+                // Entre la llegada del tramo 1 y la salida del tramo 2: no se atribuye.
+                evento(EventoMonitoreo.Clase.INCIDENTE, "I2", "A", dia(2).plusHours(12), "MEDIA", "CERRADO"));
+
+        ResultadoRiesgoTramos resultado = analitica.riesgoPorTramo(null, LocalDateTime.of(2026, 2, 1, 0, 0));
+
+        assertEquals(List.of("Argentina -> Brasil", "Argentina -> Argentina"),
+                resultado.filas().stream().map(RiesgoTramo::ruta).toList());
+        RiesgoTramo brasil = resultado.filas().get(0);
+        assertEquals(2, brasil.atrasados(), "Llegó tarde uno y el otro sigue en viaje con la llegada vencida");
+        assertEquals(new BigDecimal("1.00"), brasil.tasaAtraso());
+        assertEquals(1, brasil.alertas());
+        assertEquals(0, brasil.alertasActivas());
+        assertEquals(1, brasil.incidentes());
+        assertEquals(1, brasil.incidentesSinResolver());
+        assertEquals(2, brasil.eventosGraves());
+        assertEquals(new BigDecimal("1.00"), brasil.puntaje());
+        assertEquals(NivelRiesgo.ALTO, brasil.nivel());
+        RiesgoTramo argentina = resultado.filas().get(1);
+        assertEquals(1, argentina.alertasActivas());
+        assertEquals(0, argentina.atrasados());
+        assertEquals(NivelRiesgo.BAJO, argentina.nivel());
+        assertEquals(1, resultado.eventosSinTramo());
+        assertEquals(List.of("AL1", "I1", "AL2"), resultado.eventos().stream().map(e -> e.evento().id()).toList());
+    }
+
+    @Test
+    void riesgoPorTramoSinTramosNoConsultaMongo() {
+        assertTrue(analitica.riesgoPorTramo(null, dia(1)).filas().isEmpty());
+        assertFalse(telemetria.consultoEventos);
+    }
+
+    private static TramoRuta tramoRuta(String id, String envio, int orden, String origenPais, String destinoPais,
+                                       LocalDateTime salida, LocalDateTime estimada, LocalDateTime llegada) {
+        return new TramoRuta(id, envio, orden, "CAMION", "O", origenPais, "D", destinoPais, salida, estimada, llegada);
+    }
+
+    private static EventoMonitoreo evento(EventoMonitoreo.Clase clase, String id, String envio, LocalDateTime fecha,
+                                          String severidad, String estado) {
+        return new EventoMonitoreo(clase, id, envio, fecha, "TIPO", severidad, estado, null);
+    }
+
     private static LocalDateTime dia(int dia) {
         return LocalDateTime.of(2026, 1, dia, 0, 0);
     }
@@ -227,6 +283,14 @@ class AnaliticaCrossDbServiceTest {
         private final List<String> idsConsultados = new ArrayList<>();
         private List<IncidenteFechado> incidentesFechados = List.of();
         private boolean consultoFechas;
+        private List<EventoMonitoreo> eventos = List.of();
+        private boolean consultoEventos;
+
+        @Override
+        public List<EventoMonitoreo> eventosDeEnvios(Collection<String> idsEnvio) {
+            consultoEventos = true;
+            return eventos.stream().filter(e -> idsEnvio.contains(e.idEnvio())).toList();
+        }
 
         @Override
         public Map<String, ConteoIncidentes> incidentesPorEnvio(Collection<String> idsEnvio) {
@@ -274,6 +338,12 @@ class AnaliticaCrossDbServiceTest {
         private final Map<String, String> tipos = new HashMap<>();
         private boolean consultadoPorId;
         private List<TramoCompletado> tramos = List.of();
+        private List<TramoRuta> tramosRuta = List.of();
+
+        @Override
+        public List<TramoRuta> tramosConRuta(PeriodoConsulta periodo) {
+            return tramosRuta;
+        }
 
         @Override
         public List<EnvioResumen> envios(FiltroEnvios filtro) {

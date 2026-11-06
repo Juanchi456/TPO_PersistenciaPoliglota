@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 
 /**
  * Entidad CuentaCorriente (Motor Relacional - PostgreSQL).
- * Registro financiero del balance y saldo deudor/acreedor de cada cliente.
+ * Cuenta de un cliente, proveedor u operador. El saldo se expresa desde el punto
+ * de vista de la empresa: positivo = a favor (el tercero nos debe), negativo = en
+ * contra (le debemos al tercero).
  */
 public class CuentaCorriente {
     private Integer idCuenta;
@@ -15,6 +17,7 @@ public class CuentaCorriente {
     private String moneda;
     private BigDecimal saldo;
     private LocalDateTime fechaActualizacion;
+    private String razonSocial;
 
     public CuentaCorriente() {
     }
@@ -93,6 +96,14 @@ public class CuentaCorriente {
 
     public void setFechaActualizacion(LocalDateTime fechaActualizacion) {
         this.fechaActualizacion = fechaActualizacion;
+    }
+
+    public String getRazonSocial() {
+        return razonSocial;
+    }
+
+    public void setRazonSocial(String razonSocial) {
+        this.razonSocial = razonSocial;
     }
 
     @Override

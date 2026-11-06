@@ -1,3 +1,17 @@
+// =============================================================================
+// MongoDB: creación de la base documental (tpo_logistica).
+// Colecciones:
+//   LecturasIoT        lecturas de sensores (serie temporal, posición GeoJSON)
+//   Alertas            lecturas fuera de rango según las reglas de monitoreo
+//   Incidentes         fallas de sensor (una lectura informa el sensor en ERROR o
+//                      INACTIVO) e incidentes operativos (demoras, daños, clima);
+//                      estados ABIERTO, EN_TRATAMIENTO, RESUELTO, CERRADO.
+//                      No se generan a partir de las alertas.
+//   PrediccionesRiesgo predicciones de atraso por envío
+//   Mensajes           mensajería de la empresa con clientes, proveedores y
+//                      operadores logísticos
+// Idempotente: puede ejecutarse sobre una base vacía o ya creada.
+// =============================================================================
 const database = db.getSiblingDB("tpo_logistica");
 
 const lecturaValidator = {
@@ -50,6 +64,8 @@ database.LecturasIoT.createIndex({ id_sensor: 1, fecha_y_hora: -1 });
 database.LecturasIoT.createIndex({ id_contenedor: 1, fecha_y_hora: -1 });
 database.LecturasIoT.createIndex({ id_envio: 1, fecha_y_hora: -1 });
 database.LecturasIoT.createIndex({ posicion_gps: "2dsphere" });
+// Lecturas de sensores con falla pendientes de asociar a un incidente.
+database.LecturasIoT.createIndex({ "sensor.estado": 1, id_incidente: 1, fecha_y_hora: 1 });
 
 ensureCollection("PrediccionesRiesgo");
 database.PrediccionesRiesgo.createIndex({ id_envio: 1 });
@@ -58,7 +74,7 @@ ensureCollection("Alertas");
 ensureCollection("Mensajes");
 database.Incidentes.createIndex({ id_envio: 1, estado: 1 });
 database.Incidentes.createIndex({ fecha_inicio: -1 });
-database.Incidentes.createIndex({ id_alerta_origen: 1 }, { unique: true, sparse: true });
+database.Incidentes.createIndex({ id_sensor: 1, tipo: 1, estado: 1 });
 database.Alertas.createIndex({ id_envio: 1, estado: 1 });
 database.Alertas.createIndex({ id_sensor: 1, estado: 1 });
 database.Alertas.createIndex({ fecha: -1 });

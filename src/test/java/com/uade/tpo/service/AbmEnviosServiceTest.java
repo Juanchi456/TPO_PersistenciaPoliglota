@@ -75,6 +75,26 @@ class AbmEnviosServiceTest {
     }
 
     @Test
+    void rechazaOperadorDeTramoSinCosto() {
+        EnvioAggregate base = aggregate("ENV-6", 1, 1, 2, 3);
+        Tramo t = base.tramos().get(0);
+        Tramo sinCosto = new Tramo(t.idTramo(), t.idEnvio(), t.orden(), t.medioTransporte(), t.origen(), t.origenPais(), t.destino(), t.destinoPais(),
+                t.fechaSalidaPlanificada(), null, t.fechaLlegadaEstimada(), null, t.estado(),
+                t.idOperadorLogistico(), null, t.idProveedor(), t.costoProveedor());
+        EnvioAggregate value = new EnvioAggregate(base.envio(), base.contenedores(), base.sensores(),
+                base.asignacionesContenedores(), base.asignacionesSensores(), List.of(sinCosto));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> service.alta(value));
+
+        assertEquals("El costo del operador logístico del tramo 1 debe ser mayor que cero", error.getMessage());
+    }
+
+    @Test
+    void costoDelTramoEsLaSumaDeOperadorYProveedor() {
+        assertEquals(new BigDecimal("50"), aggregate("ENV-7", 1, 1, 2, 3).tramos().get(0).costo());
+    }
+
+    @Test
     void bajaCancelaYDesactivaLaProyeccion() {
         service.alta(aggregate("ENV-4", 1, 1, 2, 3));
 
@@ -106,9 +126,9 @@ class AbmEnviosServiceTest {
         return new EnvioAggregate(shipment, List.of(container), List.of(),
                 List.of(new EnvioContenedor(id, container.idContenedor(), now, null)),
                 List.of(),
-                List.of(new Tramo("TRAMO-" + id, id, order, "CAMION", "Rosario", "Puerto de Rosario",
+                List.of(new Tramo("TRAMO-" + id, id, order, "CAMION", "Rosario", "Argentina", "Puerto de Rosario", "Argentina",
                         now, null, now.plusHours(5), null, "PENDIENTE",
-                        BigDecimal.valueOf(50), operator, supplier)));
+                        operator, BigDecimal.valueOf(30), supplier, BigDecimal.valueOf(20))));
     }
 
     private static final class InMemoryClientes implements ClienteRepository {

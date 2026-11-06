@@ -6,11 +6,19 @@
 //   .\scripts\seed-analitica.ps1  (carga los tres motores en orden)
 //   o bien: mongosh -u <usuario> -p <password> --file seed-analitica-mongodb.js
 //
+// Fechas en hora de Argentina (-03:00), igual que los TIMESTAMP de PostgreSQL.
+//
 // Lecturas: cada 12 horas por sensor, desde el despacho real hasta la entrega
 // (o hasta 2026-11-04 si el envío sigue activo), con la posición interpolada
 // entre origen y destino. Picos de temperatura:
-//   ALTO -> 11 a 13 °C durante tres lecturas (supera la regla > 8 °C: alerta e incidente).
+//   ALTO -> 11 a 13 °C durante tres lecturas (supera la regla > 8 °C: alertas).
 //   LEVE -> 7.5 °C en una lectura (no supera la regla, pero es una anomalía estadística).
+//
+// Incidentes de sensor: los incidentes no salen de las alertas. En los envíos con
+// estado_incidente_sensor, el sensor GPS informa una falla en dos lecturas a partir
+// de la mitad del recorrido (ERROR si el incidente está resuelto, INACTIVO si sigue
+// abierto); la primera abre el incidente y ambas quedan asociadas con id_incidente,
+// como lo hace MonitoreoService.procesarEstadoSensores.
 
 const database = db.getSiblingDB("tpo_logistica");
 
@@ -29,8 +37,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-01-07T00:00:00Z",
-    "hasta": "2026-01-27T00:00:00Z",
+    "desde": "2026-01-07T00:00:00-03:00",
+    "hasta": "2026-01-27T00:00:00-03:00",
     "refrigerado": true,
     "pico": null,
     "origen": [
@@ -57,8 +65,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-02-12T00:00:00Z",
-    "hasta": "2026-03-05T00:00:00Z",
+    "desde": "2026-02-12T00:00:00-03:00",
+    "hasta": "2026-03-05T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -85,8 +93,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-03-04T00:00:00Z",
-    "hasta": "2026-03-17T00:00:00Z",
+    "desde": "2026-03-04T00:00:00-03:00",
+    "hasta": "2026-03-17T00:00:00-03:00",
     "refrigerado": true,
     "pico": null,
     "origen": [
@@ -113,8 +121,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-04-08T00:00:00Z",
-    "hasta": "2026-04-11T00:00:00Z",
+    "desde": "2026-04-08T00:00:00-03:00",
+    "hasta": "2026-04-11T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -141,8 +149,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-06-03T00:00:00Z",
-    "hasta": "2026-06-23T00:00:00Z",
+    "desde": "2026-06-03T00:00:00-03:00",
+    "hasta": "2026-06-23T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -169,8 +177,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-07-08T00:00:00Z",
-    "hasta": "2026-07-20T00:00:00Z",
+    "desde": "2026-07-08T00:00:00-03:00",
+    "hasta": "2026-07-20T00:00:00-03:00",
     "refrigerado": true,
     "pico": "ALTO",
     "origen": [
@@ -197,8 +205,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-01-14T00:00:00Z",
-    "hasta": "2026-02-10T00:00:00Z",
+    "desde": "2026-01-14T00:00:00-03:00",
+    "hasta": "2026-02-10T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -225,8 +233,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-04-15T00:00:00Z",
-    "hasta": "2026-05-11T00:00:00Z",
+    "desde": "2026-04-15T00:00:00-03:00",
+    "hasta": "2026-05-11T00:00:00-03:00",
     "refrigerado": true,
     "pico": "ALTO",
     "origen": [
@@ -253,8 +261,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-07-15T00:00:00Z",
-    "hasta": "2026-08-12T00:00:00Z",
+    "desde": "2026-07-15T00:00:00-03:00",
+    "hasta": "2026-08-12T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -281,8 +289,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-05-06T00:00:00Z",
-    "hasta": "2026-05-26T00:00:00Z",
+    "desde": "2026-05-06T00:00:00-03:00",
+    "hasta": "2026-05-26T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -309,8 +317,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-02-04T00:00:00Z",
-    "hasta": "2026-03-02T00:00:00Z",
+    "desde": "2026-02-04T00:00:00-03:00",
+    "hasta": "2026-03-02T00:00:00-03:00",
     "refrigerado": true,
     "pico": null,
     "origen": [
@@ -337,8 +345,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-06-17T00:00:00Z",
-    "hasta": "2026-07-11T00:00:00Z",
+    "desde": "2026-06-17T00:00:00-03:00",
+    "hasta": "2026-07-11T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -365,8 +373,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-08-05T00:00:00Z",
-    "hasta": "2026-08-08T00:00:00Z",
+    "desde": "2026-08-05T00:00:00-03:00",
+    "hasta": "2026-08-08T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -393,8 +401,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-01-21T00:00:00Z",
-    "hasta": "2026-01-24T00:00:00Z",
+    "desde": "2026-01-21T00:00:00-03:00",
+    "hasta": "2026-01-24T00:00:00-03:00",
     "refrigerado": true,
     "pico": null,
     "origen": [
@@ -421,8 +429,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-03-18T00:00:00Z",
-    "hasta": "2026-03-21T00:00:00Z",
+    "desde": "2026-03-18T00:00:00-03:00",
+    "hasta": "2026-03-21T00:00:00-03:00",
     "refrigerado": true,
     "pico": "LEVE",
     "origen": [
@@ -449,8 +457,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-05-20T00:00:00Z",
-    "hasta": "2026-05-24T00:00:00Z",
+    "desde": "2026-05-20T00:00:00-03:00",
+    "hasta": "2026-05-24T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -477,8 +485,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-08-19T00:00:00Z",
-    "hasta": "2026-08-22T00:00:00Z",
+    "desde": "2026-08-19T00:00:00-03:00",
+    "hasta": "2026-08-22T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -505,8 +513,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-09-09T00:00:00Z",
-    "hasta": "2026-09-18T00:00:00Z",
+    "desde": "2026-09-09T00:00:00-03:00",
+    "hasta": "2026-09-18T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -533,8 +541,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-09-23T00:00:00Z",
-    "hasta": "2026-10-07T00:00:00Z",
+    "desde": "2026-09-23T00:00:00-03:00",
+    "hasta": "2026-10-07T00:00:00-03:00",
     "refrigerado": true,
     "pico": null,
     "origen": [
@@ -561,8 +569,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-09-16T00:00:00Z",
-    "hasta": "2026-10-06T00:00:00Z",
+    "desde": "2026-09-16T00:00:00-03:00",
+    "hasta": "2026-10-06T00:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -589,8 +597,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-10-18T00:00:00Z",
-    "hasta": "2026-11-04T12:00:00Z",
+    "desde": "2026-10-18T00:00:00-03:00",
+    "hasta": "2026-11-04T12:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -617,8 +625,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-10-14T00:00:00Z",
-    "hasta": "2026-11-04T12:00:00Z",
+    "desde": "2026-10-14T00:00:00-03:00",
+    "hasta": "2026-11-04T12:00:00-03:00",
     "refrigerado": true,
     "pico": "ALTO",
     "origen": [
@@ -645,8 +653,8 @@ const envios = [
         "tipo": "GPS"
       }
     ],
-    "desde": "2026-11-03T00:00:00Z",
-    "hasta": "2026-11-04T12:00:00Z",
+    "desde": "2026-11-03T00:00:00-03:00",
+    "hasta": "2026-11-04T12:00:00-03:00",
     "refrigerado": false,
     "pico": null,
     "origen": [
@@ -670,7 +678,7 @@ const incidentesOperativos = [
     "severidad": "ALTA",
     "estado": "CERRADO",
     "descripcion": "Congestion en el puerto de Santos",
-    "fecha_inicio": "2026-03-09T06:00:00Z",
+    "fecha_inicio": "2026-03-09T06:00:00-03:00",
     "ubicacion": [
       -46.3336,
       -23.9608
@@ -684,7 +692,7 @@ const incidentesOperativos = [
     "severidad": "MEDIA",
     "estado": "CERRADO",
     "descripcion": "Inspeccion aduanera en Lisboa",
-    "fecha_inicio": "2026-02-03T06:00:00Z",
+    "fecha_inicio": "2026-02-03T06:00:00-03:00",
     "ubicacion": [
       -9.1393,
       38.7223
@@ -698,7 +706,7 @@ const incidentesOperativos = [
     "severidad": "MEDIA",
     "estado": "CERRADO",
     "descripcion": "Espera de amarre en Lisboa",
-    "fecha_inicio": "2026-05-06T06:00:00Z",
+    "fecha_inicio": "2026-05-06T06:00:00-03:00",
     "ubicacion": [
       -9.1393,
       38.7223
@@ -712,7 +720,7 @@ const incidentesOperativos = [
     "severidad": "ALTA",
     "estado": "CERRADO",
     "descripcion": "Documentacion incompleta en aduana de Lisboa",
-    "fecha_inicio": "2026-08-04T06:00:00Z",
+    "fecha_inicio": "2026-08-04T06:00:00-03:00",
     "ubicacion": [
       -9.1393,
       38.7223
@@ -726,7 +734,7 @@ const incidentesOperativos = [
     "severidad": "MEDIA",
     "estado": "CERRADO",
     "descripcion": "Pallets danados en el transbordo",
-    "fecha_inicio": "2026-02-26T06:00:00Z",
+    "fecha_inicio": "2026-02-26T06:00:00-03:00",
     "ubicacion": [
       2.3522,
       48.8566
@@ -740,7 +748,7 @@ const incidentesOperativos = [
     "severidad": "ALTA",
     "estado": "RESUELTO",
     "descripcion": "Huelga portuaria en Santos",
-    "fecha_inicio": "2026-09-29T06:00:00Z",
+    "fecha_inicio": "2026-09-29T06:00:00-03:00",
     "ubicacion": [
       -46.3336,
       -23.9608
@@ -754,7 +762,7 @@ const incidentesOperativos = [
     "severidad": "ALTA",
     "estado": "ABIERTO",
     "descripcion": "Temporal en el Atlantico, buque detenido",
-    "fecha_inicio": "2026-10-28T06:00:00Z",
+    "fecha_inicio": "2026-10-28T06:00:00-03:00",
     "ubicacion": [
       -9.1393,
       38.7223
@@ -768,7 +776,7 @@ const incidentesOperativos = [
     "severidad": "ALTA",
     "estado": "EN_TRATAMIENTO",
     "descripcion": "Buque sin turno de descarga en Santos",
-    "fecha_inicio": "2026-10-22T06:00:00Z",
+    "fecha_inicio": "2026-10-22T06:00:00-03:00",
     "ubicacion": [
       -46.3336,
       -23.9608
@@ -828,6 +836,30 @@ envios.forEach(envio => {
       }
       const idLectura = `TEST-HIST-LECT-${envio.id_envio}-${sensor.id}-${String(i).padStart(3, "0")}`;
       const posicion = punto(envio.origen, envio.destino, i / total);
+      const conFalla = envio.estado_incidente_sensor && sensor.tipo === "GPS"
+        && i >= inicioPico && i < inicioPico + 2;
+      const estadoSensor = !conFalla ? "ACTIVO"
+        : envio.estado_incidente_sensor === "ABIERTO" ? "INACTIVO" : "ERROR";
+      const idIncidente = `TEST-HIST-INC-${envio.id_envio}-SENSOR`;
+      if (conFalla) {
+        calidad = "SENSOR_CON_FALLA";
+        if (!incidenteSensorCreado) {
+          incidenteSensorCreado = true;
+          incidentes.push({
+            id_incidente: idIncidente,
+            id_lectura_origen: idLectura,
+            id_sensor: sensor.id,
+            id_contenedor: envio.id_contenedor,
+            id_envio: envio.id_envio,
+            tipo: estadoSensor === "ERROR" ? "SENSOR_EN_ERROR" : "SENSOR_INACTIVO",
+            severidad: "ALTA",
+            estado: envio.estado_incidente_sensor,
+            descripcion: `El sensor ${sensor.id} (${sensor.tipo}) informó estado ${estadoSensor}`,
+            fecha_inicio: fecha,
+            ubicacion: posicion
+          });
+        }
+      }
       const lectura = {
         id_lectura: idLectura,
         fecha_y_hora: fecha,
@@ -840,13 +872,16 @@ envios.forEach(envio => {
         vibracion: redondear(1.0 + Math.abs(ruido)),
         nivel_de_bateria: redondear(Math.max(5, 95 - envio.n * 2 - i * 0.05)),
         posicion_gps: posicion,
-        sensor: { id_sensor: sensor.id, tipo: sensor.tipo, estado: "ACTIVO" },
+        sensor: { id_sensor: sensor.id, tipo: sensor.tipo, estado: estadoSensor },
         calidad: calidad
       };
+      if (conFalla) {
+        lectura.id_incidente = idIncidente;
+      }
       lecturas.push(lectura);
 
       const regla = reglaPorTipo[sensor.tipo];
-      if (regla && lectura[regla.variable] > regla.umbral) {
+      if (regla && !conFalla && lectura[regla.variable] > regla.umbral) {
         const idAlerta = `${idLectura}-${regla.id}`;
         const resuelta = envio.estado_incidente_sensor !== "ABIERTO";
         alertas.push({
@@ -866,23 +901,6 @@ envios.forEach(envio => {
           estado: resuelta ? "RESUELTA" : "ACTIVA",
           fecha: fecha
         });
-        // Un incidente por condición: solo la primera alerta grave del envío lo abre.
-        if (regla.severidad === "ALTA" && !incidenteSensorCreado) {
-          incidenteSensorCreado = true;
-          incidentes.push({
-            id_incidente: `TEST-HIST-INC-${envio.id_envio}-SENSOR`,
-            id_alerta_origen: idAlerta,
-            id_sensor: sensor.id,
-            id_contenedor: envio.id_contenedor,
-            id_envio: envio.id_envio,
-            tipo: "ANOMALIA_SENSOR",
-            severidad: regla.severidad,
-            estado: envio.estado_incidente_sensor || "RESUELTO",
-            descripcion: `Lectura fuera de rango según regla ${regla.id}`,
-            fecha_inicio: fecha,
-            ubicacion: posicion
-          });
-        }
       }
     }
   });

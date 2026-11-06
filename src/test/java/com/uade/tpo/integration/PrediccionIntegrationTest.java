@@ -23,7 +23,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Calcula y guarda predicciones con los datos de seed-analitica y valida los
- * patrones deliberados. Escribe en MongoDB (PrediccionesRiesgo), igual que la terminal.
+ * patrones deliberados. Escribe en MongoDB (PrediccionesRiesgo), igual que la terminal,
+ * y borra al terminar las predicciones que guardó.
  */
 @EnabledIfSystemProperty(named = "runIntegrationTests", matches = "true")
 class PrediccionIntegrationTest {
@@ -43,6 +44,11 @@ class PrediccionIntegrationTest {
 
     @AfterAll
     static void tearDown() {
+        if (calculadas != null && !calculadas.isEmpty()) {
+            DatabaseConnectionManager.getInstance().getMongoDatabase().getCollection("PrediccionesRiesgo")
+                    .deleteMany(com.mongodb.client.model.Filters.in("id_envio",
+                            calculadas.stream().map(PrediccionAtraso::idEnvio).toList()));
+        }
         DatabaseConnectionManager.getInstance().close();
     }
 

@@ -204,14 +204,15 @@ public class JdbcEnvioRepository implements EnvioRepository {
         for (Tramo item : a.tramos()) {
             execute(c, """
                     INSERT INTO tramo (id_tramo, id_envio, orden, medio_transporte, origen, destino,
+                    origen_pais, destino_pais,
                     fecha_salida_planificada, fecha_salida_real, fecha_llegada_estimada, fecha_llegada_real,
-                    estado, costo, id_operador_logistico, id_proveedor)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    estado, costo, id_operador_logistico, id_proveedor, costo_operador, costo_proveedor)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, item.idTramo(), item.idEnvio(), item.orden(), item.medioTransporte(),
-                    item.origen(), item.destino(),
+                    item.origen(), item.destino(), item.origenPais(), item.destinoPais(),
                     timestamp(item.fechaSalidaPlanificada()), timestamp(item.fechaSalidaReal()),
                     timestamp(item.fechaLlegadaEstimada()), timestamp(item.fechaLlegadaReal()), item.estado(), item.costo(),
-                    item.idOperadorLogistico(), item.idProveedor());
+                    item.idOperadorLogistico(), item.idProveedor(), item.costoOperador(), item.costoProveedor());
         }
     }
 
@@ -255,13 +256,15 @@ public class JdbcEnvioRepository implements EnvioRepository {
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) segments.add(new Tramo(r.getString("id_tramo"), r.getString("id_envio"),
                         r.getInt("orden"), r.getString("medio_transporte"),
-                        r.getString("origen"), r.getString("destino"),
+                        r.getString("origen"), r.getString("origen_pais"),
+                        r.getString("destino"), r.getString("destino_pais"),
                         localDateTime(r.getTimestamp("fecha_salida_planificada")),
                         localDateTime(r.getTimestamp("fecha_salida_real")),
                         localDateTime(r.getTimestamp("fecha_llegada_estimada")),
                         localDateTime(r.getTimestamp("fecha_llegada_real")),
-                        r.getString("estado"), r.getBigDecimal("costo"),
-                        (Integer) r.getObject("id_operador_logistico"), (Integer) r.getObject("id_proveedor")));
+                        r.getString("estado"),
+                        (Integer) r.getObject("id_operador_logistico"), r.getBigDecimal("costo_operador"),
+                        (Integer) r.getObject("id_proveedor"), r.getBigDecimal("costo_proveedor")));
             }
         }
         return new EnvioAggregate(e, containers, sensors, assignments, sensorAssignments, segments);

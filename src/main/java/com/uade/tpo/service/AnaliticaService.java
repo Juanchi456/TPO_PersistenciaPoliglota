@@ -14,6 +14,12 @@ import com.uade.tpo.model.dto.analitica.RankingRutaIncidentes;
 import com.uade.tpo.model.dto.analitica.ResultadoDesempeno;
 import com.uade.tpo.model.dto.analitica.RolTercero;
 import com.uade.tpo.model.dto.analitica.TramoCompletado;
+import com.uade.tpo.model.dto.analitica.EventoMonitoreo;
+import com.uade.tpo.model.dto.analitica.EventoTramo;
+import com.uade.tpo.model.dto.analitica.NivelRiesgo;
+import com.uade.tpo.model.dto.analitica.ResultadoRiesgoTramos;
+import com.uade.tpo.model.dto.analitica.RiesgoTramo;
+import com.uade.tpo.model.dto.analitica.TramoRuta;
 import com.uade.tpo.repository.AnaliticaRepository;
 import com.uade.tpo.repository.TelemetriaAnaliticaRepository;
 import com.uade.tpo.repository.jdbc.JdbcAnaliticaRepository;
@@ -21,6 +27,7 @@ import com.uade.tpo.repository.mongo.MongoTelemetriaAnaliticaRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -156,6 +163,82 @@ public class AnaliticaService {
     }
 
     /**
+     * Riesgos por tramo: para cada ruta de tramos (país de origen -> país de destino
+     * del tramo, por ejemplo Argentina -> Brasil), cuántos tramos se atrasaron y qué
+     * alertas e incidentes ocurrieron mientras un envío la recorría.
+     * 1) PostgreSQL: tramos de los envíos no cancelados creados en el período.
+     * 2) MongoDB: alertas e incidentes de esos envíos.
+     * 3) En memoria: cada evento se atribuye al tramo de su envío cuya ventana
+     *    [salida real, llegada real] (abierta si sigue en viaje) contiene su fecha.
+     * puntaje = 0,6 x tasa de atraso + 0,4 x min(1, eventos graves por tramo);
+     * nivel con los mismos cortes que la predicción (0,30 y 0,60).
+     */
+    public ResultadoRiesgoTramos riesgoPorTramo(PeriodoConsulta periodo) {
+        return riesgoPorTramo(periodo, LocalDateTime.now());
+    }
+
+    ResultadoRiesgoTramos riesgoPorTramo(PeriodoConsulta periodo, LocalDateTime ahora) {
+        List<TramoRuta> tramos = repository.tramosConRuta(periodo);
+        if (tramos.isEmpty()) {
+            return new ResultadoRiesgoTramos(List.of(), List.of(), 0);
+        }
+        Map<String, List<TramoRuta>> tramosPorEnvio = tramos.stream()
+                .collect(Collectors.groupingBy(TramoRuta::idEnvio));
+        List<EventoMonitoreo> eventos = telemetria().eventosDeEnvios(tramosPorEnvio.keySet());
+
+        List<EventoTramo> atribuidos = new ArrayList<>();
+        long sinTramo = 0;
+        for (EventoMonitoreo evento : eventos) {
+            TramoRuta tramo = tramosPorEnvio.getOrDefault(evento.idEnvio(), List.of()).stream()
+                    .filter(t -> t.contiene(evento.fecha(), ahora))
+                    .min(Comparator.comparingInt(TramoRuta::orden))
+                    .orElse(null);
+            if (tramo == null) {
+                sinTramo++;
+            } else {
+                atribuidos.add(new EventoTramo(tramo.ruta(), tramo.idTramo(), evento));
+            }
+        }
+
+        Map<String, List<TramoRuta>> porRuta = tramos.stream()
+                .collect(Collectors.groupingBy(TramoRuta::ruta, LinkedHashMap::new, Collectors.toList()));
+        Map<String, List<EventoMonitoreo>> eventosPorRuta = atribuidos.stream()
+                .collect(Collectors.groupingBy(EventoTramo::ruta,
+                        Collectors.mapping(EventoTramo::evento, Collectors.toList())));
+        List<RiesgoTramo> filas = new ArrayList<>();
+        porRuta.forEach((ruta, tramosRuta) -> {
+            List<EventoMonitoreo> deRuta = eventosPorRuta.getOrDefault(ruta, List.of());
+            long iniciados = tramosRuta.stream().filter(TramoRuta::iniciado).count();
+            long atrasados = tramosRuta.stream().filter(t -> t.atrasado(ahora)).count();
+            BigDecimal tasa = iniciados == 0 ? BigDecimal.ZERO.setScale(2)
+                    : BigDecimal.valueOf(atrasados).divide(BigDecimal.valueOf(iniciados), 2, RoundingMode.HALF_UP);
+            long alertas = deRuta.stream().filter(e -> e.clase() == EventoMonitoreo.Clase.ALERTA).count();
+            long alertasActivas = deRuta.stream()
+                    .filter(e -> e.clase() == EventoMonitoreo.Clase.ALERTA && e.sinResolver()).count();
+            long incidentes = deRuta.size() - alertas;
+            long incidentesSinResolver = deRuta.stream()
+                    .filter(e -> e.clase() == EventoMonitoreo.Clase.INCIDENTE && e.sinResolver()).count();
+            long graves = deRuta.stream().filter(EventoMonitoreo::grave).count();
+            BigDecimal gravesPorTramo = iniciados == 0 ? BigDecimal.ZERO
+                    : BigDecimal.valueOf(graves).divide(BigDecimal.valueOf(iniciados), 4, RoundingMode.HALF_UP)
+                    .min(BigDecimal.ONE);
+            BigDecimal puntaje = PESO_ATRASO_TRAMO.multiply(tasa).add(PESO_EVENTOS_TRAMO.multiply(gravesPorTramo))
+                    .setScale(2, RoundingMode.HALF_UP);
+            filas.add(new RiesgoTramo(ruta, tramosRuta.size(), iniciados, atrasados, tasa, alertas, alertasActivas,
+                    incidentes, incidentesSinResolver, graves, puntaje, NivelRiesgo.desde(puntaje)));
+        });
+        filas.sort(Comparator.comparing(RiesgoTramo::puntaje).reversed()
+                .thenComparing(Comparator.comparingLong(RiesgoTramo::incidentes).reversed())
+                .thenComparing(RiesgoTramo::ruta));
+        atribuidos.sort(Comparator.comparing((EventoTramo e) -> e.evento().fecha(),
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        return new ResultadoRiesgoTramos(filas, atribuidos, sinTramo);
+    }
+
+    static final BigDecimal PESO_ATRASO_TRAMO = new BigDecimal("0.6");
+    static final BigDecimal PESO_EVENTOS_TRAMO = new BigDecimal("0.4");
+
+    /**
      * Análisis histórico de desempeño de operadores logísticos y proveedores.
      * 1) PostgreSQL: tramos con salida y llegada reales en el período (por llegada real).
      * 2) MongoDB: incidentes de los envíos de esos tramos, con su fecha de inicio.
@@ -242,7 +325,9 @@ public class AnaliticaService {
                 aTiempo++;
             }
             demora = demora.add(tramo.diasDemora() == null ? BigDecimal.ZERO : tramo.diasDemora());
-            costo = costo.add(tramo.costo() == null ? BigDecimal.ZERO : tramo.costo());
+            // Cada tercero acumula solo su parte del costo del tramo.
+            BigDecimal parte = rol == RolTercero.OPERADOR_LOGISTICO ? tramo.costoOperador() : tramo.costoProveedor();
+            costo = costo.add(parte == null ? BigDecimal.ZERO : parte);
             incidentes += incidentesTramo;
         }
 

@@ -36,4 +36,10 @@ public interface TelemetriaAnaliticaRepository {
 
     /** Lectura GPS más reciente (con fecha y coordenadas) de un envío, si existe. */
     Optional<UbicacionGps> ultimaUbicacion(String idEnvio);
+
+    /** Alertas e incidentes de los envíos indicados, con su fecha, para atribuirlos a tramos. */
+    default java.util.List<com.uade.tpo.model.dto.analitica.EventoMonitoreo> eventosDeEnvios(
+            Collection<String> idsEnvio) {
+        throw new UnsupportedOperationException("eventosDeEnvios");
+    }
 }

@@ -225,6 +225,7 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
                        t.id_operador_logistico, o.razon_social AS operador,
                        t.id_proveedor, p.razon_social AS proveedor,
                        t.fecha_salida_real, t.fecha_llegada_real, t.fecha_llegada_estimada, t.costo,
+                       t.costo_operador, t.costo_proveedor,
                        CASE
                            WHEN t.fecha_llegada_estimada IS NULL THEN 0
                            ELSE GREATEST(0, %s)
@@ -244,7 +245,8 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
                 (Integer) r.getObject("id_proveedor"), r.getString("proveedor"),
                 fecha(r.getTimestamp("fecha_salida_real")), fecha(r.getTimestamp("fecha_llegada_real")),
                 fecha(r.getTimestamp("fecha_llegada_estimada")), r.getBigDecimal("costo"),
-                r.getBigDecimal("dias_demora")));
+                r.getBigDecimal("dias_demora"), r.getBigDecimal("costo_operador"),
+                r.getBigDecimal("costo_proveedor")));
     }
 
     @Override
@@ -286,6 +288,26 @@ public class JdbcAnaliticaRepository implements AnaliticaRepository {
                 fecha(r.getTimestamp("fecha_salida_planificada")), fecha(r.getTimestamp("fecha_salida_real")),
                 fecha(r.getTimestamp("fecha_llegada_estimada")), fecha(r.getTimestamp("fecha_llegada_real")),
                 r.getBigDecimal("costo")));
+    }
+
+    @Override
+    public List<com.uade.tpo.model.dto.analitica.TramoRuta> tramosConRuta(PeriodoConsulta periodo) {
+        String sql = """
+                SELECT t.id_tramo, t.id_envio, t.orden, t.medio_transporte, t.origen, t.origen_pais,
+                       t.destino, t.destino_pais, t.fecha_salida_real, t.fecha_llegada_estimada,
+                       t.fecha_llegada_real
+                FROM tramo t
+                JOIN envio e ON e.id_envio = t.id_envio
+                WHERE e.estado <> 'CANCELADO'
+                  AND %s
+                ORDER BY t.id_envio, t.orden
+                """.formatted(EN_PERIODO.formatted("e.fecha_creacion"));
+        return query(sql, periodo(periodo), r -> new com.uade.tpo.model.dto.analitica.TramoRuta(
+                r.getString("id_tramo"), r.getString("id_envio"), r.getInt("orden"),
+                r.getString("medio_transporte"), r.getString("origen"), r.getString("origen_pais"),
+                r.getString("destino"), r.getString("destino_pais"),
+                fecha(r.getTimestamp("fecha_salida_real")), fecha(r.getTimestamp("fecha_llegada_estimada")),
+                fecha(r.getTimestamp("fecha_llegada_real"))));
     }
 
     private static EnvioResumen mapEnvio(ResultSet r) throws SQLException {

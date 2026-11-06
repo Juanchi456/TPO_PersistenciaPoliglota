@@ -93,14 +93,19 @@ public class Neo4jShipmentProjectionRepositoryImpl implements Neo4jShipmentProje
                 run(session, """
                         MERGE (t:Tramo {id_tramo:$id})
                         SET t.orden=$order, t.medio_transporte=$mode, t.estado=$state, t.costo=$cost,
-                            t.id_envio=$shipment, t.origen=$from, t.destino=$to
+                            t.id_envio=$shipment, t.origen=$from, t.destino=$to,
+                            t.origen_pais=$fromCountry, t.destino_pais=$toCountry,
+                            t.costo_operador=$operatorCost, t.costo_proveedor=$supplierCost
                         WITH t
                         MATCH (e:Envio {id_envio:$shipment})
                         MERGE (e)-[:TIENE_TRAMO {orden:$order}]->(t)
                         """, params("id", segment.idTramo(), "order", segment.orden(),
                         "mode", segment.medioTransporte(), "state", segment.estado(),
                         "cost", number(segment.costo()), "shipment", segment.idEnvio(),
-                        "from", segment.origen(), "to", segment.destino()));
+                        "from", segment.origen(), "to", segment.destino(),
+                        "fromCountry", segment.origenPais(), "toCountry", segment.destinoPais(),
+                        "operatorCost", number(segment.costoOperador()),
+                        "supplierCost", number(segment.costoProveedor())));
                 if (segment.idOperadorLogistico() != null) {
                     run(session, """
                             MATCH (t:Tramo {id_tramo:$segment})

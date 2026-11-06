@@ -25,7 +25,9 @@ import com.uade.tpo.model.relacional.TipoPersona;
 import com.uade.tpo.model.relacional.RolUsuario;
 import com.uade.tpo.model.relacional.Tramo;
 import com.uade.tpo.model.relacional.CuentaCorriente;
-import com.uade.tpo.model.relacional.CierreMensualProveedor;
+import com.uade.tpo.model.dto.finanzas.CierreMensualCuenta;
+import com.uade.tpo.model.dto.finanzas.FacturaPendiente;
+import com.uade.tpo.model.dto.finanzas.ResumenCuentaPropia;
 import com.uade.tpo.model.relacional.MovimientoCuenta;
 import com.uade.tpo.model.relacional.Pago;
 import com.uade.tpo.model.relacional.ReglaMonitoreo;
@@ -75,6 +77,9 @@ import com.uade.tpo.model.dto.analitica.PromedioIncidentes;
 import com.uade.tpo.model.dto.analitica.RankingRutaIncidentes;
 import com.uade.tpo.model.dto.analitica.ReporteEnvioFila;
 import com.uade.tpo.model.dto.analitica.CostoTransporte;
+import com.uade.tpo.model.dto.analitica.EventoTramo;
+import com.uade.tpo.model.dto.analitica.ResultadoRiesgoTramos;
+import com.uade.tpo.model.dto.analitica.RiesgoTramo;
 import com.uade.tpo.model.dto.analitica.CriterioVolumen;
 import com.uade.tpo.model.dto.analitica.GastoMensualCliente;
 import com.uade.tpo.model.dto.analitica.PeriodoConsulta;
@@ -140,6 +145,37 @@ public class MenuPrincipal {
         }
     }
 
+    /** Resumen de qué representan los datos de cada opción de analítica. */
+    private static final Map<String, String> DESCRIPCIONES_ANALITICA = Map.ofEntries(
+            Map.entry("1", "Qué clientes mueven más carga: suma de peso, volumen, envíos y contenedores de los"
+                    + " envíos no cancelados de cada cliente, ordenados por el criterio elegido."),
+            Map.entry("2", "Rutas de envío (país de origen -> país de destino del envío) con más incidentes:"
+                    + " cuántos envíos tuvieron incidentes y cuántos siguen sin resolver o son graves."),
+            Map.entry("3", "Lecturas de temperatura inusuales para su propio sensor (puntaje z): detecta picos"
+                    + " que las reglas de umbral fijo no alertaron."),
+            Map.entry("4", "Con quién trabaja cada cliente: operadores y proveedores que realizaron tramos de"
+                    + " sus envíos, según el grafo de Neo4j."),
+            Map.entry("5", "Cómo cumplieron operadores y proveedores: tramos a tiempo, demora promedio, costo"
+                    + " (su parte del tramo) e incidentes ocurridos en sus tramos."),
+            Map.entry("6", "Probabilidad de que cada envío activo llegue tarde, según el historial de atrasos"
+                    + " del cliente hacia ese país y los incidentes sin resolver del envío. Se recalcula y"
+                    + " se guarda cada vez que se elige esta opción."),
+            Map.entry("7", "Riesgo de cada tramo entre países (por ejemplo Argentina -> Brasil): cuántos tramos"
+                    + " se atrasaron y qué alertas e incidentes ocurrieron mientras un envío lo recorría."
+                    + " Mira el pasado por tramo; la opción [6] predice el futuro por envío."),
+            Map.entry("8", "Listado de envíos con filtros por país de destino, estado y cliente, marcando los"
+                    + " demorados y los que tienen incidentes sin resolver."),
+            Map.entry("9", "Para cada cliente, el envío más rápido y el más lento (días entre despacho y"
+                    + " entrega) y el promedio, solo de envíos entregados."),
+            Map.entry("10", "Cuántos días tarda en promedio una entrega, global o agrupado, y qué parte de"
+                    + " las entregas llegó tarde."),
+            Map.entry("11", "Incidentes promedio por envío agrupados por país, estado del envío o cliente"
+                    + " (los envíos sin incidentes cuentan en el promedio)."),
+            Map.entry("12", "Cuánto cuesta cada medio de transporte: suma, promedio, mínimo y máximo del"
+                    + " costo de los tramos (operador + proveedor) y su peso en el total."),
+            Map.entry("13", "Cuánto le facturamos a cada cliente por mes (facturas emitidas al dar de alta"
+                    + " los envíos)."));
+
     private void menuAnalitica(Scanner scanner, AnaliticaService analitica, ReportesService reportes,
                                RedRelacionesService red, PrediccionService prediccion) {
         boolean volver = false;
@@ -151,9 +187,10 @@ public class MenuPrincipal {
                     + " [3]  Deteccion de anomalias de temperatura                 (MongoDB + PostgreSQL)\n"
                     + " [4]  Red de relaciones clientes - operadores - envios      (Neo4j)\n"
                     + " [5]  Desempeno historico de operadores y proveedores       (PostgreSQL + MongoDB)\n"
-                    + " [6]  Prediccion de atrasos: calcular y guardar             (PostgreSQL + MongoDB)\n"
+                    + " PREDICCIONES Y RIESGOS\n"
+                    + " [6]  Prediccion de atrasos por envio (calcula y guarda)    (PostgreSQL + MongoDB)\n"
+                    + " [7]  Riesgos por tramo: atrasos, alertas e incidentes      (PostgreSQL + MongoDB)\n"
                     + " REPORTES\n"
-                    + " [7]  Reporte predictivo de atrasos y riesgos               (MongoDB + PostgreSQL)\n"
                     + " [8]  Envios por pais, estado, cliente, demoras e incidentes (PostgreSQL + MongoDB)\n"
                     + " [9]  Tiempos maximos y minimos de envio por cliente        (PostgreSQL)\n"
                     + " [10] Tiempos promedio de entrega                           (PostgreSQL)\n"
@@ -162,14 +199,18 @@ public class MenuPrincipal {
                     + " [13] Gasto mensual por cliente                             (PostgreSQL)\n"
                     + " [0]  Volver");
             try {
-                switch (read(scanner, "Seleccione una opcion: ")) {
+                String opcion = read(scanner, "Seleccione una opcion: ");
+                if (DESCRIPCIONES_ANALITICA.containsKey(opcion)) {
+                    ConsoleUtils.printInfo(DESCRIPCIONES_ANALITICA.get(opcion));
+                }
+                switch (opcion) {
                     case "1" -> reporteRankingClientes(scanner, analitica);
                     case "2" -> reporteRankingRutas(scanner, analitica);
                     case "3" -> reporteAnomaliasTemperatura(scanner, analitica);
                     case "4" -> menuRedRelaciones(scanner, red);
                     case "5" -> reporteDesempeno(scanner, analitica);
-                    case "6" -> calcularPredicciones(prediccion);
-                    case "7" -> reportePredictivo(scanner, prediccion);
+                    case "6" -> prediccionAtrasos(scanner, prediccion);
+                    case "7" -> reporteRiesgoTramos(scanner, analitica);
                     case "8" -> reporteEnvios(scanner, reportes);
                     case "9" -> reporteTiemposPorCliente(scanner, reportes);
                     case "10" -> reporteTiemposPromedio(scanner, reportes);
@@ -338,46 +379,99 @@ public class MenuPrincipal {
         });
     }
 
-    private void calcularPredicciones(PrediccionService prediccion) {
+    private void prediccionAtrasos(Scanner scanner, PrediccionService prediccion) {
+        List<String> niveles = new java.util.ArrayList<>(List.of("TODOS"));
+        niveles.addAll(values(NivelRiesgo.values()));
+        String nivel = chooseValue(scanner, "Nivel mínimo de riesgo a mostrar", niveles, "TODOS");
+
         List<PrediccionAtraso> calculadas = prediccion.calcularYGuardar();
-        ConsoleUtils.printSubHeader("PREDICCION DE ATRASOS (modelo " + PrediccionAtraso.MODELO + ")");
-        imprimirPredicciones(calculadas.stream().map(p -> new ReportePrediccionFila(p, null)).toList(), false);
-        if (!calculadas.isEmpty()) {
-            ConsoleUtils.printSuccess(calculadas.size() + " predicción(es) guardada(s) en MongoDB (PrediccionesRiesgo).");
+        ConsoleUtils.printSubHeader("PREDICCION DE ATRASOS POR ENVIO (modelo " + PrediccionAtraso.MODELO + ")");
+        if (calculadas.isEmpty()) {
+            ConsoleUtils.printInfo("No hay envíos activos para predecir.");
+        } else {
+            List<ReportePrediccionFila> filas = prediccion.reportePredictivo(
+                    "TODOS".equals(nivel) ? null : NivelRiesgo.valueOf(nivel), true);
+            imprimirPredicciones(filas, true);
+            ConsoleUtils.printSuccess(calculadas.size() + " predicción(es) recalculada(s) y guardada(s) en MongoDB"
+                    + " (PrediccionesRiesgo).");
         }
         System.out.println("  probabilidad = 0,7 x tasa histórica de atraso (cliente+país, o país si hay menos de 2 casos)");
         System.out.println("               + 0,3 x riesgo operativo (0,2 por incidente sin resolver, máx. 1).");
         System.out.println("  Envíos ya demorados: probabilidad 1. Niveles: BAJO < 0,30 <= MEDIO < 0,60 <= ALTO.");
-    }
 
-    private void reportePredictivo(Scanner scanner, PrediccionService prediccion) {
-        List<String> niveles = new java.util.ArrayList<>(List.of("TODOS"));
-        niveles.addAll(values(NivelRiesgo.values()));
-        String nivel = chooseValue(scanner, "Nivel mínimo de riesgo", niveles, "TODOS");
-        boolean incluirTerminados = readSiNo(scanner, "¿Incluir envíos ya entregados o cancelados? [s/N]: ");
-
-        ConsoleUtils.printSubHeader("PATRONES DE ATRASO: CLIENTE -> PAIS (al menos 2 entregas, tasa >= 50%)");
+        ConsoleUtils.printSubHeader("BASE DE LA PREDICCION: PATRONES DE ATRASO CLIENTE -> PAIS"
+                + " (al menos 2 entregas, tasa >= 50%)");
         List<HistorialAtraso> patrones = prediccion.patronesDeAtraso(2, new BigDecimal("0.50"));
         ConsoleUtils.printTable(List.of("Cliente", "País de destino", "Entregados", "Atrasados", "Tasa"),
                 patrones.stream().map(h -> fila(h.idCliente() + " - " + h.razonSocial(), h.destinoPais(),
                         String.valueOf(h.entregados()), String.valueOf(h.atrasados()),
                         h.tasa().multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString() + "%")).toList());
+    }
 
-        List<ReportePrediccionFila> filas = prediccion.reportePredictivo(
-                "TODOS".equals(nivel) ? null : NivelRiesgo.valueOf(nivel), !incluirTerminados);
-        ConsoleUtils.printSubHeader("RIESGO DE ATRASO DE ENVIOS (predicciones guardadas)");
-        if (filas.isEmpty()) {
-            ConsoleUtils.printInfo("No hay predicciones guardadas para ese filtro. Use la opción [6] para calcularlas.");
+    private void reporteRiesgoTramos(Scanner scanner, AnaliticaService analitica) {
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de creación del envío");
+        ResultadoRiesgoTramos resultado = analitica.riesgoPorTramo(periodo);
+        ConsoleUtils.printSubHeader("RIESGOS POR TRAMO (país de origen -> país de destino) | " + periodo.descripcion());
+        if (resultado.filas().isEmpty()) {
+            ConsoleUtils.printInfo("No hay tramos de envíos en el período.");
             return;
         }
-        imprimirPredicciones(filas, true);
+        List<RiesgoTramo> filas = resultado.filas();
+        ConsoleUtils.printTable(List.of("#", "Tramo", "Tramos", "Iniciados", "Atrasados", "% atraso", "Alertas",
+                        "Alertas activas", "Incidentes", "Incid. sin resolver", "Graves", "Puntaje", "Nivel"),
+                java.util.stream.IntStream.range(0, filas.size()).mapToObj(i -> {
+                    RiesgoTramo r = filas.get(i);
+                    return fila(String.valueOf(i + 1), r.ruta(), String.valueOf(r.tramos()),
+                            String.valueOf(r.iniciados()), String.valueOf(r.atrasados()),
+                            r.tasaAtraso().multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString() + "%",
+                            String.valueOf(r.alertas()), String.valueOf(r.alertasActivas()),
+                            String.valueOf(r.incidentes()), String.valueOf(r.incidentesSinResolver()),
+                            String.valueOf(r.eventosGraves()), texto(r.puntaje()), r.nivel().name());
+                }).toList());
+        System.out.println("  Atrasado = llegó después de lo estimado o sigue en viaje con la llegada vencida.");
+        System.out.println("  Cada alerta o incidente se atribuye al tramo de su envío en viaje en esa fecha.");
+        System.out.println("  puntaje = 0,6 x tasa de atraso + 0,4 x min(1, eventos graves por tramo iniciado)."
+                + " Niveles: BAJO < 0,30 <= MEDIO < 0,60 <= ALTO.");
+        if (resultado.eventosSinTramo() > 0) {
+            ConsoleUtils.printInfo(resultado.eventosSinTramo() + " alerta(s) o incidente(s) ocurrieron fuera de"
+                    + " un tramo en viaje (antes de salir, en un transbordo o tras llegar) y no se atribuyen.");
+        }
+        while (true) {
+            String eleccion = read(scanner, "Número de tramo para ver sus alertas e incidentes (vacío = volver): ", null);
+            if (eleccion == null || eleccion.isBlank()) {
+                return;
+            }
+            int posicion;
+            try {
+                posicion = Integer.parseInt(eleccion.trim());
+            } catch (NumberFormatException e) {
+                ConsoleUtils.printError("Ingrese un número de la tabla.");
+                continue;
+            }
+            if (posicion < 1 || posicion > filas.size()) {
+                ConsoleUtils.printError("Número fuera de rango.");
+                continue;
+            }
+            String ruta = filas.get(posicion - 1).ruta();
+            List<EventoTramo> eventos = resultado.eventos().stream().filter(e -> e.ruta().equals(ruta)).toList();
+            ConsoleUtils.printSubHeader("ALERTAS E INCIDENTES DEL TRAMO " + ruta);
+            if (eventos.isEmpty()) {
+                ConsoleUtils.printInfo("No hubo alertas ni incidentes en este tramo.");
+                continue;
+            }
+            ConsoleUtils.printTable(List.of("Fecha", "Tramo", "Envío", "Clase", "Tipo", "Severidad", "Estado", "Detalle"),
+                    eventos.stream().map(e -> fila(
+                            e.evento().fecha() == null ? null : e.evento().fecha().toString().replace('T', ' '),
+                            e.idTramo(), e.evento().idEnvio(), e.evento().clase().name(), e.evento().tipo(),
+                            e.evento().severidad(), e.evento().estado(), e.evento().detalle())).toList());
+        }
     }
 
     private void imprimirPredicciones(List<ReportePrediccionFila> filas, boolean conEstadoActual) {
         List<String> columnas = new java.util.ArrayList<>(List.of("Envío", "Cliente", "Destino", "Base histórica",
                 "Casos", "Atrasos", "Riesgo hist.", "Incid. sin resolver", "Riesgo oper.", "Probabilidad", "Nivel"));
         if (conEstadoActual) {
-            columnas.addAll(List.of("Estado actual", "Entrega plan.", "Calculada (UTC)"));
+            columnas.addAll(List.of("Estado actual", "Entrega plan.", "Calculada"));
         }
         ConsoleUtils.printTable(columnas, filas.stream().map(f -> {
             PrediccionAtraso p = f.prediccion();
@@ -441,14 +535,14 @@ public class MenuPrincipal {
     }
 
     private void reporteAnomaliasTemperatura(Scanner scanner, AnaliticaService analitica) {
-        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de lectura (UTC)");
+        PeriodoConsulta periodo = readPeriodo(scanner, "fecha de lectura");
         BigDecimal umbral = readDecimal(scanner, "Umbral de puntaje z (|z| mínimo): ", new BigDecimal("2.0"));
         int minimo = readInt(scanner, "Mínimo de lecturas por sensor: ", "5");
         List<AnomaliaTemperatura> anomalias = analitica.anomaliasTemperatura(periodo,
                 umbral == null ? 2.0 : umbral.doubleValue(), minimo);
         ConsoleUtils.printSubHeader("ANOMALIAS DE TEMPERATURA (|z| >= " + (umbral == null ? "2.0" : umbral.toPlainString())
                 + ") | " + periodo.descripcion());
-        ConsoleUtils.printTable(List.of("Fecha (UTC)", "Sensor", "Contenedor", "Tipo", "Envío", "Cliente",
+        ConsoleUtils.printTable(List.of("Fecha", "Sensor", "Contenedor", "Tipo", "Envío", "Cliente",
                         "Temp. (C)", "Media", "Desvío", "z", "Alerta por regla"),
                 anomalias.stream().map(a -> fila(
                         a.lectura().fecha() == null ? null : a.lectura().fecha().toString().replace('T', ' '),
@@ -540,7 +634,7 @@ public class MenuPrincipal {
                 switch (read(scanner, "Seleccione una opcion: ")) {
                     case "1" -> {
                         List<ResumenConversacion> conversaciones = mensajeria.conversaciones();
-                        ConsoleUtils.printTable(List.of("Parte", "ID", "Nombre", "Mensajes", "Último (UTC)", "Último mensaje"),
+                        ConsoleUtils.printTable(List.of("Parte", "ID", "Nombre", "Mensajes", "Último", "Último mensaje"),
                                 conversaciones.stream().map(c -> fila(c.tipoParte().etiqueta(), String.valueOf(c.idParte()),
                                         c.nombre(), String.valueOf(c.mensajes()), fechaMensaje(c.ultimoMensaje()),
                                         (c.ultimaDireccion() == Direccion.ENVIADO ? "Empresa: " : "Parte: ")
@@ -631,36 +725,23 @@ public class MenuPrincipal {
         boolean back = false;
         while (!back) {
             ConsoleUtils.printHeader("CUENTAS CORRIENTES Y FINANZAS");
+            System.out.println(" Saldos desde el punto de vista de la empresa: + a favor (nos deben), - en contra (debemos).");
             System.out.println(" [1] Listar cuentas corrientes\n [2] Ver mi cuenta corriente\n" +
-                    " [3] Ver movimientos de una cuenta\n [4] Registrar pago a proveedor/operador\n" +
-                    " [5] Cierre mensual de proveedores\n [0] Volver");
+                    " [3] Ver movimientos de una cuenta\n [4] Registrar cobro de un cliente\n" +
+                    " [5] Registrar pago a proveedor/operador\n [6] Cierre mensual de proveedores y operadores\n" +
+                    " [0] Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
-                    case "1" -> finanzas.listarCuentasCorrientes().forEach(this::printCuenta);
+                    case "1" -> listarCuentas(finanzas);
                     case "2" -> mostrarCuentaPropia(finanzas);
-                    case "3" -> {
-                        int cuenta = readInt(scanner, "ID de cuenta corriente: ");
-                        finanzas.listarMovimientos(cuenta).forEach(movimiento ->
-                                System.out.printf("%s | %s | %s | importe %s | saldo %s | envío %s%n",
-                                        movimiento.fecha(), movimiento.tipo(), movimiento.concepto(),
-                                        movimiento.importe(), movimiento.saldoResultante(),
-                                        movimiento.idEnvio() == null ? "-" : movimiento.idEnvio()));
-                    }
-
-                    case "4" -> {
-                        Pago pago = new Pago();
-                        pago.setIdTercero(readInt(scanner, "ID del proveedor u operador: "));
-                        pago.setTipoPago("PAGO");
-                        pago.setFechaPago(readDate(scanner, "Fecha del pago (AAAA-MM-DD): ", LocalDate.now()));
-                        pago.setMonto(new BigDecimal(read(scanner, "Monto: ")));
-                        pago.setMedioPago(read(scanner, "Medio de pago: "));
-                        finanzas.registrarPago(pago);
-                        ConsoleUtils.printSuccess("Pago registrado correctamente.");
-                    }
-                    case "5" -> {
-                        LocalDate desde = readDate(scanner, "Desde (AAAA-MM-DD): ", null);
-                        LocalDate hasta = readDate(scanner, "Hasta (AAAA-MM-DD): ", null);
-                        mostrarCierreMensualProveedores(finanzas, desde, hasta);
+                    case "3" -> mostrarMovimientos(readInt(scanner, "ID de cuenta corriente: "), finanzas);
+                    case "4" -> registrarCobro(scanner, finanzas);
+                    case "5" -> registrarPagoTercero(scanner, finanzas);
+                    case "6" -> {
+                        LocalDate desde = readDate(scanner, "Desde (AAAA-MM-DD): ", LocalDate.now().withDayOfMonth(1));
+                        LocalDate hasta = readDate(scanner, "Hasta (AAAA-MM-DD): ",
+                                LocalDate.now().withDayOfMonth(LocalDate.now().lengthOfMonth()));
+                        mostrarCierreMensual(finanzas, desde, hasta);
                     }
                     case "0" -> back = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
@@ -671,15 +752,52 @@ public class MenuPrincipal {
         }
     }
 
+    private void registrarCobro(Scanner scanner, FinanzasService finanzas) {
+        int cliente = readInt(scanner, "ID del cliente: ");
+        List<FacturaPendiente> facturas = finanzas.facturasPendientes(cliente);
+        if (facturas.isEmpty()) {
+            ConsoleUtils.printInfo("El cliente no tiene facturas pendientes de cobro.");
+        } else {
+            ConsoleUtils.printSubHeader("FACTURAS PENDIENTES DEL CLIENTE " + cliente);
+            ConsoleUtils.printTable(List.of("Factura", "Emisión", "Envío", "Importe", "Cobrado", "Pendiente"),
+                    facturas.stream().map(f -> fila(String.valueOf(f.idFactura()), f.fechaEmision().toString(),
+                            f.idEnvio(), texto(f.importe()), texto(f.cobrado()), texto(f.pendiente()))).toList());
+        }
+        Pago cobro = new Pago();
+        cobro.setIdTercero(cliente);
+        cobro.setTipoPago("COBRO");
+        cobro.setIdFactura(readNullableInt(scanner, "ID de factura a imputar (vacío = a cuenta): ", null));
+        cobro.setFechaPago(readDate(scanner, "Fecha del cobro (AAAA-MM-DD): ", LocalDate.now()));
+        cobro.setMonto(new BigDecimal(read(scanner, "Monto: ")));
+        cobro.setMedioPago(read(scanner, "Medio de pago: "));
+        finanzas.registrarCobro(cobro);
+        ConsoleUtils.printSuccess("Cobro registrado correctamente.");
+    }
+
+    private void registrarPagoTercero(Scanner scanner, FinanzasService finanzas) {
+        String tipo = chooseValue(scanner, "Tipo de tercero", List.of("PROVEEDOR", "OPERADOR_LOGISTICO"), null);
+        Pago pago = new Pago();
+        pago.setIdTercero(readInt(scanner, "ID del " + ("PROVEEDOR".equals(tipo) ? "proveedor" : "operador") + ": "));
+        pago.setTipoPago("PAGO");
+        pago.setFechaPago(readDate(scanner, "Fecha del pago (AAAA-MM-DD): ", LocalDate.now()));
+        pago.setMonto(new BigDecimal(read(scanner, "Monto: ")));
+        pago.setMedioPago(read(scanner, "Medio de pago: "));
+        finanzas.registrarPago(pago, tipo);
+        ConsoleUtils.printSuccess("Pago registrado correctamente.");
+    }
+
     private void menuMonitoreo(Scanner scanner, SimuladorIoTService simulador,
                                AbmReglasMonitoreoService reglas, MonitoreoService monitoreo,
                                SeguimientoService seguimiento) {
         boolean volver = false;
         while (!volver) {
             ConsoleUtils.printHeader("MONITOREO E IOT");
-            System.out.println(" [1] Simular lecturas para sensores activos\n [2] ABM reglas de monitoreo\n" +
-                    " [3] Procesar alertas e incidentes\n [4] Gestionar alertas activas (ver y resolver)\n" +
-                    " [5] Gestionar incidentes abiertos\n [6] Consultas por contenedor\n" +
+            System.out.println(" Alertas: las generan las reglas al evaluar las lecturas."
+                    + "\n Incidentes: los genera una lectura que informa un sensor en ERROR o INACTIVO.");
+            System.out.println(" [1] Simular lecturas de los sensores\n [2] ABM reglas de monitoreo\n" +
+                    " [3] Procesar lecturas (alertas por reglas, incidentes por falla de sensor)\n" +
+                    " [4] Gestionar alertas activas (ver y resolver)\n" +
+                    " [5] Gestionar incidentes sin resolver\n [6] Consultas por contenedor\n" +
                     " [7] Seguimiento de envio por tramos (PostgreSQL + MongoDB)\n [0] Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
@@ -687,15 +805,15 @@ public class MenuPrincipal {
                         int cantidad = readInt(scanner, "Cantidad de lecturas por sensor: ");
                         SimuladorIoTService.SimulationResult result = simulador.generar(cantidad);
                         ConsoleUtils.printSuccess(String.format(
-                                "Se generaron %d lecturas para %d sensores activos. Alertas: %d. Incidentes: %d.",
-                                result.lecturasGeneradas(), result.sensoresActivos(),
+                                "Se generaron %d lecturas para %d sensores (%d con falla). Alertas: %d. Incidentes: %d.",
+                                result.lecturasGeneradas(), result.sensores(), result.sensoresConFalla(),
                                 result.alertasGeneradas(), result.incidentesGenerados()));
                     }
                     case "2" -> menuReglas(scanner, reglas);
                     case "3" -> {
                         MonitoreoService.ProcessingResult result = monitoreo.procesarLecturas();
                         ConsoleUtils.printSuccess(String.format(
-                                "Alertas nuevas: %d. Incidentes nuevos: %d. Activas: %d. Abiertos: %d.",
+                                "Alertas nuevas: %d. Incidentes nuevos: %d. Alertas activas: %d. Incidentes sin resolver: %d.",
                                 result.alertasGeneradas(), result.incidentesGenerados(),
                                 monitoreo.alertasActivas().size(), monitoreo.incidentesActivos().size()));
                     }
@@ -844,7 +962,7 @@ public class MenuPrincipal {
 
     private void gestionarIncidentes(Scanner scanner, MonitoreoService monitoreo) {
         List<org.bson.Document> incidentes = monitoreo.incidentesActivos();
-        imprimirResultados("INCIDENTES ABIERTOS", incidentes);
+        imprimirResultados("INCIDENTES SIN RESOLVER (ABIERTO o EN_TRATAMIENTO)", incidentes);
         if (incidentes.isEmpty()) {
             return;
         }
@@ -912,7 +1030,7 @@ public class MenuPrincipal {
         boolean volver = false;
         while (!volver) {
             try {
-                switch (crudOption(scanner, "REGLAS DE MONITOREO")) {
+                switch (crudOption(scanner, "REGLAS DE MONITOREO", "")) {
                     case "1" -> {
                         service.alta(readRegla(scanner, null));
                         ConsoleUtils.printSuccess("Regla creada correctamente.");
@@ -954,60 +1072,82 @@ public class MenuPrincipal {
         String estado = chooseValue(scanner, "Estado", List.of("ACTIVO", "INACTIVO"),
                 old == null ? "ACTIVO" : old.estado());
         LocalDateTime desde = readDateTime(scanner, "Vigencia desde (AAAA-MM-DD): ",
-                old == null ? LocalDateTime.now(ZoneOffset.UTC) : old.fechaVigenciaDesde());
+                old == null ? LocalDateTime.now() : old.fechaVigenciaDesde());
         LocalDateTime hasta = readDateTime(scanner, "Vigencia hasta (AAAA-MM-DD, vacío = sin límite): ",
                 old == null ? null : old.fechaVigenciaHasta());
         return new ReglaMonitoreo(id, tipo, variable, operador, umbral, unidad, severidad, estado, desde, hasta);
     }
 
+    private void listarCuentas(FinanzasService finanzas) {
+        List<CuentaCorriente> cuentas = finanzas.listarCuentasCorrientes();
+        if (cuentas.isEmpty()) {
+            ConsoleUtils.printInfo("No hay cuentas corrientes.");
+            return;
+        }
+        ConsoleUtils.printSubHeader("CUENTAS CORRIENTES");
+        ConsoleUtils.printTable(List.of("Cuenta", "Tipo", "Tercero", "Saldo", "Situación", "Actualizada"),
+                cuentas.stream().map(c -> fila(String.valueOf(c.getIdCuenta()), c.getTipoCuenta(),
+                        c.getIdTercero() + " - " + (c.getRazonSocial() == null ? "?" : c.getRazonSocial()),
+                        importeConSigno(c.getSaldo()) + " " + c.getMoneda(), situacion(c.getSaldo()),
+                        c.getFechaActualizacion() == null ? "-" : c.getFechaActualizacion().toLocalDate().toString()))
+                        .toList());
+    }
+
+    private void mostrarMovimientos(int idCuenta, FinanzasService finanzas) {
+        List<MovimientoCuenta> movimientos = finanzas.listarMovimientos(idCuenta);
+        if (movimientos.isEmpty()) {
+            ConsoleUtils.printInfo("La cuenta no tiene movimientos.");
+            return;
+        }
+        ConsoleUtils.printSubHeader("MOVIMIENTOS DE LA CUENTA " + idCuenta);
+        ConsoleUtils.printTable(List.of("Fecha", "Tipo", "Concepto", "Importe", "Saldo", "Situación", "Envío"),
+                movimientos.stream().map(m -> fila(m.fecha().toLocalDate().toString(), m.tipo(), m.concepto(),
+                        importeConSigno("DEBITO".equals(m.tipo()) ? m.importe() : m.importe().negate()),
+                        importeConSigno(m.saldoResultante()), situacion(m.saldoResultante()),
+                        m.idEnvio() == null ? "-" : m.idEnvio())).toList());
+    }
+
     private void mostrarCuentaPropia(FinanzasService finanzas) {
-        BigDecimal saldoTotal = BigDecimal.ZERO;
-        boolean hayCuentas = false;
-        System.out.println("\nMI CUENTA CORRIENTE | obligaciones con proveedores y operadores");
-        for (CuentaCorriente cuenta : finanzas.listarCuentasCorrientes()) {
-            if (!esCuentaPropia(cuenta)) {
-                continue;
-            }
-            hayCuentas = true;
-            BigDecimal saldo = cuenta.getSaldo() == null ? BigDecimal.ZERO : cuenta.getSaldo();
-            saldoTotal = saldoTotal.add(saldo);
-            System.out.printf("Cuenta %d | tercero %d | %s | saldo pendiente %s %s%n",
-                    cuenta.getIdCuenta(), cuenta.getIdTercero(), cuenta.getTipoCuenta(),
-                    saldo, cuenta.getMoneda());
+        ResumenCuentaPropia resumen = finanzas.cuentaPropia();
+        ConsoleUtils.printSubHeader("MI CUENTA CORRIENTE (suma de todas las cuentas)");
+        ConsoleUtils.printTable(List.of("Tipo de cuenta", "Cuentas", "Saldo", "Situación"),
+                resumen.porTipo().stream().map(t -> fila(t.tipoCuenta(), String.valueOf(t.cuentas()),
+                        importeConSigno(t.saldo()), situacion(t.saldo()))).toList());
+        System.out.printf("SALDO NETO DE LA EMPRESA: %s (%s)%n", importeConSigno(resumen.neto()), situacion(resumen.neto()));
+        if (resumen.neto().signum() < 0) {
+            ConsoleUtils.printWarning("El saldo neto es negativo: la empresa debe más de lo que tiene por cobrar.");
         }
-        if (!hayCuentas) {
-            System.out.println("No hay obligaciones registradas en la cuenta propia.");
-            return;
-        }
-        System.out.printf("TOTAL ADEUDADO DE LA CUENTA PROPIA: %s%n", saldoTotal);
     }
 
-    private boolean esCuentaPropia(CuentaCorriente cuenta) {
-        return "PROVEEDOR".equalsIgnoreCase(cuenta.getTipoCuenta())
-                || "OPERADOR_LOGISTICO".equalsIgnoreCase(cuenta.getTipoCuenta());
-    }
-
-    private void mostrarCierreMensualProveedores(FinanzasService finanzas, LocalDate desde, LocalDate hasta) {
-        System.out.printf("%nCIERRE MENSUAL DE PROVEEDORES | periodo %s a %s%n", desde, hasta);
-        List<CierreMensualProveedor> cierres = finanzas.cerrarMesProveedores(desde, hasta);
+    private void mostrarCierreMensual(FinanzasService finanzas, LocalDate desde, LocalDate hasta) {
+        List<CierreMensualCuenta> cierres = finanzas.cerrarMes(desde, hasta);
+        ConsoleUtils.printSubHeader("CIERRE MENSUAL DE PROVEEDORES Y OPERADORES | " + desde + " a " + hasta);
         if (cierres.isEmpty()) {
-            System.out.println("No hay proveedores con cuenta corriente.");
+            ConsoleUtils.printInfo("No hay proveedores ni operadores con cuenta corriente.");
             return;
         }
-        BigDecimal total = BigDecimal.ZERO;
-        for (CierreMensualProveedor cierre : cierres) {
-            System.out.printf("Proveedor %d | debitos %s | creditos %s | saldo pendiente %s%n",
-                    cierre.idTercero(), cierre.totalDebitos(), cierre.totalCreditos(),
-                    cierre.saldoPendiente());
-            total = total.add(cierre.saldoPendiente());
-        }
-        System.out.printf("TOTAL A PAGAR A PROVEEDORES: %s%n", total);
+        ConsoleUtils.printTable(List.of("Tipo", "Tercero", "Contratado", "Pagado", "Saldo del período",
+                        "Saldo al cierre", "Situación"),
+                cierres.stream().map(c -> fila(c.tipoCuenta(),
+                        c.idTercero() + " - " + (c.razonSocial() == null ? "?" : c.razonSocial()),
+                        texto(c.totalContratado()), texto(c.totalPagado()), importeConSigno(c.saldoPeriodo()),
+                        importeConSigno(c.saldoAlCierre()), situacion(c.saldoAlCierre()))).toList());
+        BigDecimal saldo = cierres.stream().map(CierreMensualCuenta::saldoAlCierre)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        System.out.printf("TOTAL ADEUDADO A PROVEEDORES Y OPERADORES AL %s: %s%n", hasta,
+                importeConSigno(saldo.signum() < 0 ? saldo.negate() : BigDecimal.ZERO).replace("+", ""));
     }
 
-    private void printCuenta(CuentaCorriente cuenta) {
-        System.out.printf("Cuenta %d | tercero %d | %s | saldo %s %s%n",
-                cuenta.getIdCuenta(), cuenta.getIdTercero(), cuenta.getTipoCuenta(),
-                cuenta.getSaldo(), cuenta.getMoneda());
+    /** Importe con signo explícito: +1500.00, -200.00 o 0.00. */
+    static String importeConSigno(BigDecimal value) {
+        BigDecimal v = (value == null ? BigDecimal.ZERO : value).setScale(2, java.math.RoundingMode.HALF_UP);
+        return (v.signum() > 0 ? "+" : "") + v.toPlainString();
+    }
+
+    /** A FAVOR (el tercero nos debe), EN CONTRA (le debemos) o SALDADA. */
+    static String situacion(BigDecimal saldo) {
+        int signo = saldo == null ? 0 : saldo.signum();
+        return signo > 0 ? "A FAVOR" : signo < 0 ? "EN CONTRA" : "SALDADA";
     }
 
     private void menuAbm(Scanner scanner, AbmMaestrosService abm, SesionService sesiones, AbmEnviosService envios,
@@ -1036,7 +1176,7 @@ public class MenuPrincipal {
     }
 
     private void menuContenedores(Scanner scanner, AbmContenedoresService service) {
-        repetirCrud(scanner, "CONTENEDORES", opcion -> {
+        repetirCrud(scanner, "CONTENEDORES", " [5] Retirar un sensor del contenedor\n", opcion -> {
             switch (opcion) {
                 case "1" -> {
                     ContenedorAggregate created = service.alta(readContenedorAggregate(scanner, null));
@@ -1051,6 +1191,13 @@ public class MenuPrincipal {
                 case "4" -> {
                     service.baja(read(scanner, "ID contenedor: "));
                     ConsoleUtils.printSuccess("Contenedor dado de baja logicamente.");
+                }
+                case "5" -> {
+                    String id = read(scanner, "ID contenedor: ");
+                    printContenedor(service.buscar(id));
+                    service.retirarSensor(id, read(scanner, "ID del sensor a retirar: "),
+                            read(scanner, "Motivo del retiro: "));
+                    ConsoleUtils.printSuccess("Sensor retirado: queda INACTIVO, sin vínculo y sin nuevas lecturas.");
                 }
                 default -> ConsoleUtils.printError("Opcion no valida.");
             }
@@ -1203,19 +1350,29 @@ public class MenuPrincipal {
                 int segmentCount = readInt(s, "Cantidad de tramos: ");
                 List<Tramo> segments = new java.util.ArrayList<>();
                 String siguienteOrigen = envio.origen();
+                String siguientePais = envio.origenPais();
                 for (int i = 1; i <= segmentCount; i++) {
                     String segmentId = read(s, "ID tramo " + i + ": ");
                     String medio = chooseValue(s, "Medio de transporte", values(MedioTransporte.values()), null);
                     String origenTramo = readRequired(s, "Origen del tramo " + i + ": ", siguienteOrigen);
+                    String origenPais = readRequired(s, "País de origen del tramo " + i + ": ", siguientePais);
                     String destinoTramo = readRequired(s, "Destino del tramo " + i + ": ",
                             i == segmentCount ? envio.destino() : null);
+                    String destinoPais = readRequired(s, "País de destino del tramo " + i + ": ",
+                            i == segmentCount ? envio.destinoPais() : null);
                     siguienteOrigen = destinoTramo;
-                    segments.add(new Tramo(segmentId, id, i, medio, origenTramo, destinoTramo,
-                            readDateTime(s, "Salida planificada (AAAA-MM-DD): ", null), null,
-                            readDateTime(s, "Llegada estimada (AAAA-MM-DD): ", null), null, "PENDIENTE",
-                            readDecimal(s, "Costo del tramo: ", null),
-                            readNullableInt(s, "ID operador logístico (opcional): ", null),
-                            readNullableInt(s, "ID proveedor (opcional): ", null)));
+                    siguientePais = destinoPais;
+                    LocalDateTime salida = readDateTime(s, "Salida planificada (AAAA-MM-DD): ", null);
+                    LocalDateTime llegada = readDateTime(s, "Llegada estimada (AAAA-MM-DD): ", null);
+                    Integer operador = readNullableInt(s, "ID operador logístico (opcional): ", null);
+                    BigDecimal costoOperador = operador == null ? null
+                            : readDecimal(s, "Costo del operador logístico: ", null);
+                    Integer proveedor = readNullableInt(s, "ID proveedor (opcional): ", null);
+                    BigDecimal costoProveedor = proveedor == null ? null
+                            : readDecimal(s, "Costo del proveedor: ", null);
+                    segments.add(new Tramo(segmentId, id, i, medio, origenTramo, origenPais, destinoTramo, destinoPais,
+                            salida, null, llegada, null, "PENDIENTE",
+                            operador, costoOperador, proveedor, costoProveedor));
                 }
                 return new EnvioAggregate(envio, containers, List.of(), containerRelations, List.of(), segments);
             }
@@ -1388,8 +1545,13 @@ public class MenuPrincipal {
      * Los errores de una acción se informan sin salir del menú.
      */
     private void repetirCrud(Scanner scanner, String title, java.util.function.Consumer<String> acciones) {
+        repetirCrud(scanner, title, "", acciones);
+    }
+
+    private void repetirCrud(Scanner scanner, String title, String opcionesExtra,
+                             java.util.function.Consumer<String> acciones) {
         while (true) {
-            String opcion = crudOption(scanner, title);
+            String opcion = crudOption(scanner, title, opcionesExtra);
             if ("0".equals(opcion)) {
                 return;
             }
@@ -1401,9 +1563,9 @@ public class MenuPrincipal {
         }
     }
 
-    private String crudOption(Scanner scanner, String title) {
+    private String crudOption(Scanner scanner, String title, String opcionesExtra) {
         ConsoleUtils.printSubHeader(title);
-        System.out.println(" [1] Alta\n [2] Listar\n [3] Modificar\n [4] Baja logica\n [0] Volver");
+        System.out.println(" [1] Alta\n [2] Listar\n [3] Modificar\n [4] Baja logica\n" + opcionesExtra + " [0] Volver");
         return read(scanner, "Seleccione una opcion: ");
     }
 

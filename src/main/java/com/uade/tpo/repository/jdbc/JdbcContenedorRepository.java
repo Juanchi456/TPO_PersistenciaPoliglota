@@ -188,8 +188,39 @@ public class JdbcContenedorRepository implements ContenedorRepository {
                 result.getString("capacidad"), result.getString("estado"));
     }
 
+    /** Reemplaza solo los vínculos vigentes: el historial de sensores retirados se conserva. */
     private static void deleteSensors(Connection connection, String id) throws SQLException {
-        execute(connection, "DELETE FROM contenedor_sensor WHERE id_contenedor=?", id);
+        execute(connection, "DELETE FROM contenedor_sensor WHERE id_contenedor=? AND fecha_hasta IS NULL", id);
+    }
+
+    @Override
+    public void retirarSensor(String idContenedor, String idSensor, String motivo, LocalDateTime fecha) {
+        try (Connection connection = connections.getPostgresConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement vinculo = connection.prepareStatement("""
+                         UPDATE contenedor_sensor SET fecha_hasta=?, motivo_desvinculacion=?
+                         WHERE id_contenedor=? AND id_sensor=? AND fecha_hasta IS NULL
+                         """);
+                 PreparedStatement sensor = connection.prepareStatement(
+                         "UPDATE sensor SET estado_actual='INACTIVO' WHERE id_sensor=?")) {
+                vinculo.setTimestamp(1, timestamp(fecha));
+                vinculo.setString(2, motivo);
+                vinculo.setString(3, idContenedor);
+                vinculo.setString(4, idSensor);
+                if (vinculo.executeUpdate() == 0) {
+                    throw new IllegalArgumentException("El sensor " + idSensor
+                            + " no está vinculado al contenedor " + idContenedor);
+                }
+                sensor.setString(1, idSensor);
+                sensor.executeUpdate();
+                connection.commit();
+            } catch (SQLException | RuntimeException ex) {
+                connection.rollback();
+                throw ex;
+            }
+        } catch (SQLException ex) {
+            throw new RepositoryException("No se pudo retirar el sensor " + idSensor, ex);
+        }
     }
 
     private static void execute(Connection connection, String sql, Object... values) throws SQLException {

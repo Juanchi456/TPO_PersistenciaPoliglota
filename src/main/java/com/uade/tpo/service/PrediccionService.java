@@ -1,5 +1,6 @@
 package com.uade.tpo.service;
 
+import com.uade.tpo.config.Fechas;
 import com.uade.tpo.model.dto.analitica.BaseHistorica;
 import com.uade.tpo.model.dto.analitica.ConteoIncidentes;
 import com.uade.tpo.model.dto.analitica.EnvioResumen;
@@ -47,7 +48,7 @@ public class PrediccionService {
 
     public PrediccionService() {
         this(new JdbcAnaliticaRepository(), new MongoTelemetriaAnaliticaRepository(),
-                new MongoPrediccionRepository(), Clock.systemUTC());
+                new MongoPrediccionRepository(), Clock.system(Fechas.ZONA));
     }
 
     public PrediccionService(AnaliticaRepository relacional, TelemetriaAnaliticaRepository telemetria,

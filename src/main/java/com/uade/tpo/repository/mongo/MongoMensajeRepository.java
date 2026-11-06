@@ -1,5 +1,6 @@
 package com.uade.tpo.repository.mongo;
 
+import com.uade.tpo.config.Fechas;
 import com.mongodb.MongoException;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
@@ -62,7 +63,7 @@ public class MongoMensajeRepository implements MensajeRepository {
                 .append("id_parte", m.idParte())
                 .append("direccion", m.direccion().name())
                 .append("texto", m.texto())
-                .append("fecha", Date.from(m.fecha().toInstant(ZoneOffset.UTC)));
+                .append("fecha", Fechas.instante(m.fecha()));
     }
 
     @Override
@@ -107,6 +108,6 @@ public class MongoMensajeRepository implements MensajeRepository {
     }
 
     private static LocalDateTime fecha(Date value) {
-        return value == null ? null : LocalDateTime.ofInstant(value.toInstant(), ZoneOffset.UTC);
+        return value == null ? null : Fechas.local(value);
     }
 }
