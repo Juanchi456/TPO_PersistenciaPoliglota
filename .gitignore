@@ -53,3 +53,5 @@ application-local.properties
 data/
 backups/
 .idea/
+# Generado por maven-shade-plugin en cada mvnw package
+dependency-reduced-pom.xml

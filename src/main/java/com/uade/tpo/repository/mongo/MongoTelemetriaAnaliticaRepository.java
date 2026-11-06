@@ -17,7 +17,6 @@ import org.bson.Document;
 import org.bson.conversions.Bson;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
@@ -183,7 +182,8 @@ public class MongoTelemetriaAnaliticaRepository implements TelemetriaAnaliticaRe
     public Optional<UbicacionGps> ultimaUbicacion(String idEnvio) {
         try {
             Document row = database.get().getCollection("LecturasIoT")
-                    .find(Filters.and(Filters.eq("id_envio", idEnvio), Filters.exists("posicion_gps")))
+                    .find(Filters.and(Filters.eq("id_envio", idEnvio), Filters.eq("tipo_sensor", "GPS"),
+                            Filters.exists("posicion_gps")))
                     .sort(new Document("fecha_y_hora", -1))
                     .projection(new Document("fecha_y_hora", 1).append("posicion_gps", 1)
                             .append("id_contenedor", 1).append("id_sensor", 1))

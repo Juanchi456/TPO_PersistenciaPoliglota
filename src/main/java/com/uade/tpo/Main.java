@@ -9,6 +9,9 @@ import com.uade.tpo.config.DatabaseConnectionManager;
  */
 public class Main {
     public static void main(String[] args) {
+        // Fuerza salida UTF-8 para que las tildes y la ñ se vean bien en la consola de Windows
+        System.setOut(new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true, java.nio.charset.StandardCharsets.UTF_8));
+        System.setErr(new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.err), true, java.nio.charset.StandardCharsets.UTF_8));
         // Zona única de la aplicación: PostgreSQL (TIMESTAMP sin zona) y MongoDB (instantes)
         // se comparan en hora de Argentina (ver Fechas).
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(com.uade.tpo.config.Fechas.ZONA));

@@ -11,7 +11,6 @@ import org.bson.conversions.Bson;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -205,10 +204,18 @@ public class MonitoreoService {
         log.info("Alerta {} resuelta", id);
     }
 
+    /**
+     * Recorrido del contenedor: posiciones de las lecturas de sus sensores GPS, en orden
+     * cronológico. Las lecturas de otros sensores también traen posición, pero repetirían
+     * los mismos puntos, así que no se incluyen.
+     */
     public List<Document> posicionesGps(String idContenedor) {
-        return lecturas(idContenedor).stream()
-                .filter(lectura -> lectura.get("posicion_gps") != null)
-                .toList();
+        return database.getCollection("LecturasIoT")
+                .find(Filters.and(Filters.eq("id_contenedor", idContenedor),
+                        Filters.eq("tipo_sensor", "GPS"),
+                        Filters.exists("posicion_gps")))
+                .sort(new Document("fecha_y_hora", 1))
+                .into(new ArrayList<>());
     }
 
     public ContenedorAggregate contenedor(String id) {

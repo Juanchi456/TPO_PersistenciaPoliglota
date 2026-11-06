@@ -194,6 +194,23 @@ public class JdbcContenedorRepository implements ContenedorRepository {
     }
 
     @Override
+    public void registrarUltimaLectura(String idSensor, LocalDateTime fecha, Double bateria) {
+        try (Connection connection = connections.getPostgresConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     UPDATE sensor SET fecha_ultima_lectura=?, bateria_actual=COALESCE(?, bateria_actual)
+                     WHERE id_sensor=? AND (fecha_ultima_lectura IS NULL OR fecha_ultima_lectura < ?)
+                     """)) {
+            statement.setTimestamp(1, timestamp(fecha));
+            statement.setObject(2, bateria);
+            statement.setString(3, idSensor);
+            statement.setTimestamp(4, timestamp(fecha));
+            statement.executeUpdate();
+        } catch (SQLException ex) {
+            throw new RepositoryException("No se pudo registrar la última lectura del sensor " + idSensor, ex);
+        }
+    }
+
+    @Override
     public void retirarSensor(String idContenedor, String idSensor, String motivo, LocalDateTime fecha) {
         try (Connection connection = connections.getPostgresConnection()) {
             connection.setAutoCommit(false);

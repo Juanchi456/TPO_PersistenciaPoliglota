@@ -87,6 +87,11 @@ public class AbmContenedoresService {
         if (graph != null) graph.upsert(buscar(idContenedor));
     }
 
+    /** Registra en PostgreSQL la fecha y la batería de la última lectura del sensor. */
+    public void registrarUltimaLectura(String idSensor, LocalDateTime fecha, Double bateria) {
+        containers.registrarUltimaLectura(idSensor, fecha, bateria);
+    }
+
     public void baja(String id) {
         containers.delete(id);
         if (graph != null) graph.deactivate(id);

@@ -2,6 +2,7 @@ package com.uade.tpo.cli;
 
 import com.uade.tpo.config.AppConfig;
 import com.uade.tpo.config.DatabaseConnectionManager;
+import com.uade.tpo.config.Fechas;
 import com.uade.tpo.config.DatabaseConnectionManager.HealthCheckResult;
 import com.uade.tpo.model.relacional.Cliente;
 import com.uade.tpo.model.relacional.Tercero;
@@ -63,7 +64,6 @@ import com.uade.tpo.model.dto.analitica.NivelRiesgo;
 import com.uade.tpo.model.dto.analitica.PrediccionAtraso;
 import com.uade.tpo.model.dto.analitica.ReportePrediccionFila;
 import com.uade.tpo.model.dto.analitica.ClientesConectados;
-import com.uade.tpo.model.dto.analitica.DesempenoTercero;
 import com.uade.tpo.model.dto.analitica.ResultadoDesempeno;
 import com.uade.tpo.model.dto.analitica.RelacionClienteTercero;
 import com.uade.tpo.model.dto.analitica.RolTercero;
@@ -90,7 +90,6 @@ import com.uade.tpo.model.dto.analitica.TiempoPromedioEntrega;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.List;
@@ -930,20 +929,234 @@ public class MenuPrincipal {
         return value == null ? "-" : value.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
     }
 
-    private void imprimirResultados(String titulo, List<org.bson.Document> resultados) {
-        ConsoleUtils.printHeader(titulo);
-        if (resultados.isEmpty()) {
-            System.out.println("No hay registros activos.");
+    // ---------------------------------------------------------------------
+    // Tablas de MongoDB: alertas, incidentes, lecturas y posiciones GPS
+    // ---------------------------------------------------------------------
+
+    private void imprimirAlertas(String titulo, List<org.bson.Document> alertas) {
+        ConsoleUtils.printSubHeader(titulo);
+        if (alertas.isEmpty()) {
+            ConsoleUtils.printInfo("No hay alertas.");
             return;
         }
-        resultados.forEach(System.out::println);
-        System.out.println("Total: " + resultados.size());
+        ConsoleUtils.printTable(List.of("ID alerta", "Fecha", "Sensor", "Envío", "Condición", "Valor", "Severidad", "Estado"),
+                alertas.stream().map(a -> fila(a.getString("id_alerta"), fechaMongo(a.getDate("fecha")),
+                        a.getString("id_sensor"), a.getString("id_envio"),
+                        a.get("variable") == null ? a.getString("tipo")
+                                : a.get("variable") + " " + a.get("operador") + " " + numero(a.get("umbral")),
+                        a.get("valor_observado") == null ? null
+                                : numero(a.get("valor_observado")) + " " + java.util.Objects.toString(a.get("unidad"), ""),
+                        a.getString("severidad"), a.getString("estado"))).toList());
+    }
+
+    private void imprimirIncidentes(String titulo, List<org.bson.Document> incidentes) {
+        ConsoleUtils.printSubHeader(titulo);
+        if (incidentes.isEmpty()) {
+            ConsoleUtils.printInfo("No hay incidentes.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("ID incidente", "Inicio", "Tipo", "Severidad", "Estado", "Sensor", "Envío", "Descripción"),
+                incidentes.stream().map(i -> fila(i.getString("id_incidente"), fechaMongo(i.getDate("fecha_inicio")),
+                        i.getString("tipo"), i.getString("severidad"), i.getString("estado"),
+                        i.getString("id_sensor"), i.getString("id_envio"), i.getString("descripcion"))).toList());
+    }
+
+    private void imprimirLecturas(List<org.bson.Document> lecturas) {
+        ConsoleUtils.printSubHeader("LECTURAS HISTÓRICAS");
+        if (lecturas.isEmpty()) {
+            ConsoleUtils.printInfo("No hay lecturas.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("Fecha", "Sensor", "Tipo", "Estado sensor", "Temp. (C)", "Humedad (%)",
+                        "Vibración", "Batería (%)", "Longitud", "Latitud", "Calidad", "Envío"),
+                lecturas.stream().map(l -> {
+                    org.bson.Document sensor = l.get("sensor", org.bson.Document.class);
+                    List<?> coordenadas = coordenadas(l);
+                    return fila(fechaMongo(l.getDate("fecha_y_hora")), l.getString("id_sensor"),
+                            l.getString("tipo_sensor"), sensor == null ? null : sensor.getString("estado"),
+                            numero(l.get("temperatura")), numero(l.get("humedad")), numero(l.get("vibracion")),
+                            numero(l.get("nivel_de_bateria")),
+                            coordenadas == null ? null : numero(coordenadas.get(0)),
+                            coordenadas == null ? null : numero(coordenadas.get(1)),
+                            l.getString("calidad"), l.getString("id_envio"));
+                }).toList());
+    }
+
+    private void imprimirPosiciones(List<org.bson.Document> posiciones) {
+        ConsoleUtils.printSubHeader("RECORRIDO: POSICIONES GPS EN ORDEN CRONOLÓGICO");
+        if (posiciones.isEmpty()) {
+            ConsoleUtils.printInfo("No hay lecturas de sensores GPS para este contenedor.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("#", "Fecha", "Sensor", "Longitud", "Latitud", "Envío"),
+                java.util.stream.IntStream.range(0, posiciones.size()).mapToObj(n -> {
+                    org.bson.Document l = posiciones.get(n);
+                    List<?> coordenadas = coordenadas(l);
+                    return fila(String.valueOf(n + 1), fechaMongo(l.getDate("fecha_y_hora")), l.getString("id_sensor"),
+                            coordenadas == null ? null : numero(coordenadas.get(0)),
+                            coordenadas == null ? null : numero(coordenadas.get(1)), l.getString("id_envio"));
+                }).toList());
+    }
+
+    private static List<?> coordenadas(org.bson.Document lectura) {
+        Object posicion = lectura.get("posicion_gps");
+        if (posicion instanceof org.bson.Document punto && punto.get("coordinates") instanceof List<?> lista
+                && lista.size() == 2) {
+            return lista;
+        }
+        return null;
+    }
+
+    private static String fechaMongo(java.util.Date fecha) {
+        return fecha == null ? null : fechaHora(Fechas.local(fecha));
+    }
+
+    /** Número sin decimales innecesarios (12.0 -> 12, 4.37 -> 4.37). */
+    private static String numero(Object value) {
+        if (value instanceof Number n) {
+            return new BigDecimal(n.toString()).stripTrailingZeros().toPlainString();
+        }
+        return value == null ? null : value.toString();
+    }
+
+    // ---------------------------------------------------------------------
+    // Tablas de datos relacionales (antes se imprimía el toString de cada objeto)
+    // ---------------------------------------------------------------------
+
+    private void imprimirClientes(List<Cliente> clientes) {
+        ConsoleUtils.printSubHeader("CLIENTES");
+        if (clientes.isEmpty()) {
+            ConsoleUtils.printInfo("No hay registros.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("ID", "Razón social", "Persona", "CUIT", "Email", "Teléfono", "País", "Estado"),
+                clientes.stream().map(c -> fila(String.valueOf(c.getIdCliente()), c.getRazonSocial(),
+                        c.getTipoPersona(), c.getCuit(), c.getEmail(), c.getTelefono(), c.getPais(),
+                        c.getEstado())).toList());
+    }
+
+    private void imprimirTerceros(String titulo, List<Tercero> terceros) {
+        ConsoleUtils.printSubHeader(titulo);
+        if (terceros.isEmpty()) {
+            ConsoleUtils.printInfo("No hay registros.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("ID", "Razón social", "Persona", "CUIT", "Email", "Teléfono", "País", "Estado"),
+                terceros.stream().map(t -> fila(String.valueOf(t.idTercero()), t.razonSocial(), t.tipoPersona(),
+                        t.cuit(), t.email(), t.telefono(), t.pais(), t.estado())).toList());
+    }
+
+    private void imprimirUsuarios(List<Usuario> usuarios) {
+        ConsoleUtils.printSubHeader("USUARIOS");
+        if (usuarios.isEmpty()) {
+            ConsoleUtils.printInfo("No hay registros.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("ID", "Nombre", "Email", "Rol", "Cliente", "Registro", "Estado"),
+                usuarios.stream().map(u -> fila(String.valueOf(u.getIdUsuario()),
+                        u.getNombre() + " " + u.getApellido(), u.getEmail(), rol(u.getIdRol()),
+                        u.getIdCliente() == null ? "-" : String.valueOf(u.getIdCliente()),
+                        fechaHora(u.getFechaRegistro()), u.getEstado())).toList());
+    }
+
+    private static String rol(Integer idRol) {
+        try {
+            return RolUsuario.fromId(idRol).name();
+        } catch (RuntimeException e) {
+            return idRol == null ? null : String.valueOf(idRol);
+        }
+    }
+
+    private void imprimirReglas(List<ReglaMonitoreo> reglas) {
+        ConsoleUtils.printSubHeader("REGLAS DE MONITOREO");
+        if (reglas.isEmpty()) {
+            ConsoleUtils.printInfo("No hay reglas.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("ID regla", "Tipo de sensor", "Condición", "Severidad", "Estado",
+                        "Vigente desde", "Vigente hasta"),
+                reglas.stream().map(r -> fila(r.idRegla(), r.tipoSensor(),
+                        r.variable() + " " + r.operador() + " " + numero(r.valorUmbral())
+                                + (r.unidad() == null ? "" : " " + r.unidad()),
+                        r.severidad(), r.estado(), fechaHora(r.fechaVigenciaDesde()),
+                        r.fechaVigenciaHasta() == null ? "sin límite" : fechaHora(r.fechaVigenciaHasta()))).toList());
+    }
+
+    private void imprimirContenedores(List<ContenedorAggregate> contenedores) {
+        ConsoleUtils.printSubHeader("CONTENEDORES");
+        if (contenedores.isEmpty()) {
+            ConsoleUtils.printInfo("No hay contenedores.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("ID", "Código internacional", "Tipo", "Capacidad", "Estado", "Sensores"),
+                contenedores.stream().map(a -> fila(a.contenedor().idContenedor(), a.contenedor().codigoInternacional(),
+                        a.contenedor().tipo(), a.contenedor().capacidad(), a.contenedor().estado(),
+                        a.sensores().stream().map(s -> s.idSensor() + " (" + s.tipo() + ", " + s.estadoActual() + ")")
+                                .collect(java.util.stream.Collectors.joining(", ")))).toList());
+    }
+
+    private void printContenedor(ContenedorAggregate aggregate) {
+        Contenedor c = aggregate.contenedor();
+        ConsoleUtils.printSubHeader("CONTENEDOR " + c.idContenedor());
+        System.out.println("  Código: " + c.codigoInternacional() + " | Tipo: " + c.tipo()
+                + " | Capacidad: " + c.capacidad() + " | Estado: " + c.estado());
+        imprimirSensores(aggregate.sensores());
+    }
+
+    private void imprimirSensores(List<Sensor> sensores) {
+        if (sensores.isEmpty()) {
+            ConsoleUtils.printInfo("El contenedor no tiene sensores vinculados.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("Sensor", "Tipo", "Estado", "Batería (%)", "Serie", "Fabricante", "Modelo",
+                        "Instalado", "Última lectura"),
+                sensores.stream().map(s -> fila(s.idSensor(), s.tipo(), s.estadoActual(), numero(s.bateriaActual()),
+                        s.numeroSerie(), s.fabricante(), s.modelo(), fechaHora(s.fechaInstalacion()),
+                        s.fechaUltimaLectura() == null ? "-" : fechaHora(s.fechaUltimaLectura()))).toList());
+    }
+
+    private void imprimirEnvios(List<EnvioAggregate> envios) {
+        ConsoleUtils.printSubHeader("ENVIOS");
+        if (envios.isEmpty()) {
+            ConsoleUtils.printInfo("No hay envíos.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("Envío", "Cliente", "Seguimiento", "Ruta", "Estado", "Prioridad", "Creación",
+                        "Entrega plan.", "Peso", "Volumen", "Costo", "Contenedores", "Tramos"),
+                envios.stream().map(a -> {
+                    Envio e = a.envio();
+                    return fila(e.idEnvio(), String.valueOf(e.idCliente()), e.codigoSeguimiento(),
+                            e.origen() + " (" + e.origenPais() + ") -> " + e.destino() + " (" + e.destinoPais() + ")",
+                            e.estado(), e.prioridad(), e.fechaCreacion() == null ? null : e.fechaCreacion().toString(),
+                            e.fechaEntregaPlanificada() == null ? null : e.fechaEntregaPlanificada().toLocalDate().toString(),
+                            texto(e.peso()), texto(e.volumen()), texto(e.costoTotal()),
+                            a.contenedores().stream().map(Contenedor::idContenedor)
+                                    .collect(java.util.stream.Collectors.joining(", ")),
+                            String.valueOf(a.tramos().size()));
+                }).toList());
+    }
+
+    private void imprimirTramos(EnvioAggregate aggregate) {
+        ConsoleUtils.printSubHeader("TRAMOS DEL ENVIO " + aggregate.envio().idEnvio());
+        if (aggregate.tramos().isEmpty()) {
+            ConsoleUtils.printInfo("El envío no tiene tramos.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("Orden", "Tramo", "Medio", "Origen", "Destino", "Estado", "Salida plan.",
+                        "Llegada est.", "Operador", "Costo oper.", "Proveedor", "Costo prov.", "Costo total"),
+                aggregate.tramos().stream().map(t -> fila(String.valueOf(t.orden()), t.idTramo(), t.medioTransporte(),
+                        t.origen() + " (" + t.origenPais() + ")", t.destino() + " (" + t.destinoPais() + ")",
+                        t.estado(), fechaHora(t.fechaSalidaPlanificada()), fechaHora(t.fechaLlegadaEstimada()),
+                        t.idOperadorLogistico() == null ? "-" : String.valueOf(t.idOperadorLogistico()),
+                        texto(t.costoOperador()),
+                        t.idProveedor() == null ? "-" : String.valueOf(t.idProveedor()),
+                        texto(t.costoProveedor()), texto(t.costo()))).toList());
     }
 
     private void gestionarAlertas(Scanner scanner, MonitoreoService monitoreo) {
         while (true) {
             List<org.bson.Document> alertas = monitoreo.alertasActivas();
-            imprimirResultados("ALERTAS ACTIVAS", alertas);
+            imprimirAlertas("ALERTAS ACTIVAS", alertas);
             if (alertas.isEmpty()) {
                 return;
             }
@@ -962,7 +1175,7 @@ public class MenuPrincipal {
 
     private void gestionarIncidentes(Scanner scanner, MonitoreoService monitoreo) {
         List<org.bson.Document> incidentes = monitoreo.incidentesActivos();
-        imprimirResultados("INCIDENTES SIN RESOLVER (ABIERTO o EN_TRATAMIENTO)", incidentes);
+        imprimirIncidentes("INCIDENTES SIN RESOLVER (ABIERTO o EN_TRATAMIENTO)", incidentes);
         if (incidentes.isEmpty()) {
             return;
         }
@@ -1002,21 +1215,14 @@ public class MenuPrincipal {
                     " [3] Alertas\n [4] Incidentes\n [5] Posiciones GPS\n [0] Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
-                    case "1" -> monitoreo.contenedor(id).sensores()
-                            .forEach(sensor -> System.out.println(sensor.idSensor() + " | "
-                                    + sensor.tipo() + " | " + sensor.estadoActual()));
-                    case "2" -> imprimirResultados("LECTURAS HISTÓRICAS", monitoreo.lecturas(id));
-                    case "3" -> imprimirResultados("ALERTAS", monitoreo.alertas(id));
-                    case "4" -> imprimirResultados("INCIDENTES", monitoreo.incidentes(id));
-                    case "5" -> {
-                        List<org.bson.Document> posiciones = monitoreo.posicionesGps(id);
-                        if (posiciones.isEmpty()) {
-                            System.out.println("No hay posiciones registradas.");
-                        }
-                        posiciones.forEach(lectura ->
-                                System.out.println(lectura.getDate("fecha_y_hora") + " | "
-                                        + lectura.get("posicion_gps")));
+                    case "1" -> {
+                        ConsoleUtils.printSubHeader("SENSORES DEL CONTENEDOR " + id);
+                        imprimirSensores(monitoreo.contenedor(id).sensores());
                     }
+                    case "2" -> imprimirLecturas(monitoreo.lecturas(id));
+                    case "3" -> imprimirAlertas("ALERTAS DEL CONTENEDOR " + id, monitoreo.alertas(id));
+                    case "4" -> imprimirIncidentes("INCIDENTES DEL CONTENEDOR " + id, monitoreo.incidentes(id));
+                    case "5" -> imprimirPosiciones(monitoreo.posicionesGps(id));
                     case "0" -> volver = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
@@ -1035,7 +1241,7 @@ public class MenuPrincipal {
                         service.alta(readRegla(scanner, null));
                         ConsoleUtils.printSuccess("Regla creada correctamente.");
                     }
-                    case "2" -> service.listar().forEach(System.out::println);
+                    case "2" -> imprimirReglas(service.listar());
                     case "3" -> {
                         String id = read(scanner, "ID de regla: ");
                         service.modificar(readRegla(scanner, service.listar().stream()
@@ -1182,7 +1388,7 @@ public class MenuPrincipal {
                     ContenedorAggregate created = service.alta(readContenedorAggregate(scanner, null));
                     ConsoleUtils.printSuccess("Contenedor creado con " + created.sensores().size() + " sensor(es).");
                 }
-                case "2" -> service.listar().forEach(this::printContenedor);
+                case "2" -> imprimirContenedores(service.listar());
                 case "3" -> {
                     String id = read(scanner, "ID contenedor: ");
                     service.modificar(readContenedorAggregate(scanner, service.buscar(id)));
@@ -1230,11 +1436,6 @@ public class MenuPrincipal {
         return new ContenedorAggregate(container, sensors, relations);
     }
 
-    private void printContenedor(ContenedorAggregate aggregate) {
-        System.out.println(aggregate.contenedor());
-        aggregate.sensores().forEach(sensor -> System.out.println("  Sensor: " + sensor));
-    }
-
     private String chooseValue(Scanner scanner, String title, List<String> options, String defaultValue) {
         System.out.println(title + ":");
         for (int i = 0; i < options.size(); i++) {
@@ -1258,7 +1459,15 @@ public class MenuPrincipal {
             switch (opcion) {
                 case "1" -> generateShipment(scanner, generator);
                 case "2" -> {
-                    for (EnvioAggregate item : service.listar()) printEnvio(item);
+                    List<EnvioAggregate> envios = service.listar();
+                    imprimirEnvios(envios);
+                    String elegido = envios.isEmpty() ? null
+                            : read(scanner, "ID de envío para ver sus tramos (vacío = volver): ", null);
+                    if (elegido != null && !elegido.isBlank()) {
+                        imprimirTramos(envios.stream().filter(e -> e.envio().idEnvio().equals(elegido.trim()))
+                                .findFirst().orElseThrow(() -> new IllegalArgumentException(
+                                        "Envío inexistente: " + elegido.trim())));
+                    }
                 }
                 case "3" -> {
                     modifyShipment(scanner, service);
@@ -1377,15 +1586,6 @@ public class MenuPrincipal {
                 return new EnvioAggregate(envio, containers, List.of(), containerRelations, List.of(), segments);
             }
 
-    private void printEnvio(EnvioAggregate aggregate) {
-                System.out.println(aggregate.envio());
-                System.out.println("  Contenedores: " + aggregate.contenedores().size()
-                        + " | Sensores: " + aggregate.sensores().size()
-                        + " | Tramos: " + aggregate.tramos().size());
-                aggregate.contenedores().forEach(item -> System.out.println("    " + item));
-                aggregate.tramos().forEach(item -> System.out.println("    " + item));
-            }
-
     private LocalDate readDate(Scanner s, String prompt, LocalDate defaultValue) {
                 while (true) {
                     String value = read(s, prompt, defaultValue == null ? null : defaultValue.toString());
@@ -1416,7 +1616,7 @@ public class MenuPrincipal {
                     Cliente c = abm.altaCliente(readCliente(scanner, null));
                     ConsoleUtils.printSuccess("Cliente creado con ID " + c.getIdCliente() + " y proyectado en Neo4j.");
                 }
-                case "2" -> printAll(abm.listarClientes());
+                case "2" -> imprimirClientes(abm.listarClientes());
                 case "3" -> {
                     int id = readInt(scanner, "ID: ");
                     Cliente current = abm.listarClientes().stream().filter(c -> id == c.getIdCliente()).findFirst()
@@ -1442,7 +1642,8 @@ public class MenuPrincipal {
                     Tercero created = proveedor ? abm.altaProveedor(input) : abm.altaOperador(input);
                     ConsoleUtils.printSuccess("Registro creado con ID " + created.idTercero() + " y proyectado en Neo4j.");
                 }
-                case "2" -> printAll(proveedor ? abm.listarProveedores() : abm.listarOperadores());
+                case "2" -> imprimirTerceros(proveedor ? "PROVEEDORES" : "OPERADORES LOGISTICOS",
+                        proveedor ? abm.listarProveedores() : abm.listarOperadores());
                 case "3" -> {
                     int id = readInt(scanner, "ID: ");
                     Tercero current = (proveedor ? abm.listarProveedores() : abm.listarOperadores()).stream()
@@ -1469,7 +1670,7 @@ public class MenuPrincipal {
                     Usuario u = abm.altaUsuario(readUsuario(scanner, null));
                     ConsoleUtils.printSuccess("Usuario creado con ID " + u.getIdUsuario() + ".");
                 }
-                case "2" -> printAll(abm.listarUsuarios());
+                case "2" -> imprimirUsuarios(abm.listarUsuarios());
                 case "3" -> {
                     int id = readInt(scanner, "ID: ");
                     Usuario current = abm.listarUsuarios().stream().filter(u -> id == u.getIdUsuario()).findFirst()
@@ -1665,12 +1866,6 @@ public class MenuPrincipal {
         if (value == null || value.isBlank()) return null;
         try { return Integer.valueOf(value); }
         catch (NumberFormatException e) { throw new IllegalArgumentException("El ID debe ser un numero entero."); }
-    }
-
-    private void printAll(Iterable<?> values) {
-        boolean empty = true;
-        for (Object value : values) { empty = false; System.out.println(value); }
-        if (empty) ConsoleUtils.printInfo("No hay registros.");
     }
 
     public void verificarConexiones() {

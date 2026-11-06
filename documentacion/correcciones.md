@@ -1,3 +1,14 @@
+ESTADO: IMPLEMENTADAS (2026-11-06). Detalle en contexto.md.
+
+- Finanzas: saldos con signo (+ a favor, - en contra), cobros a clientes sin superar la deuda,
+  pagos a proveedores y operadores, costo de cada tercero por tramo, cuenta propia como suma de todas.
+- Monitoreo: alertas solo por reglas; incidentes cuando una lectura informa el sensor en ERROR o INACTIVO;
+  incidentes operativos cargados en los seeds.
+- Analítica: resumen de cada opción; [6] predicción por envío; [7] riesgos por tramo entre países
+  con sus alertas e incidentes.
+
+---
+
 CUENTAS CORRIENTES FACTURACION Y FINANZAS
 
 Hay que arreglar y hacer más comprensivo el la parte financiera de la aplicación.

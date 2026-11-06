@@ -125,7 +125,10 @@ Tramo 3: Puerto de Valencia -> Depósito Madrid
 Cada tramo puede contener:
 
 * Orden.
-* Origen y destino.
+* Origen y destino, con su país (por ejemplo Argentina -> Brasil). El
+  formulario propone el país de origen del envío para el primer tramo y el
+  país de destino del tramo anterior para los siguientes; el último propone el
+  país de destino del envío.
 * Medio de transporte.
 * Fechas de salida y llegada planificadas y reales.
 * Estado.

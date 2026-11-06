@@ -70,6 +70,18 @@ class RetiroSensorIntegrationTest {
         assertThrows(IllegalArgumentException.class, () -> service.retirarSensor(CONT, TEMP, "Otra vez"));
     }
 
+    @Test
+    void registraLaUltimaLecturaYNoRetrocedeConUnaMasVieja() throws Exception {
+        LocalDateTime lectura = LocalDateTime.of(2026, 11, 6, 10, 30);
+        service.registrarUltimaLectura(GPS, lectura, 75.5);
+        service.registrarUltimaLectura(GPS, lectura.minusHours(1), 99.0);
+
+        Sensor gps = service.buscar(CONT).sensores().stream()
+                .filter(s -> s.idSensor().equals(GPS)).findFirst().orElseThrow();
+        assertEquals(lectura, gps.fechaUltimaLectura());
+        assertEquals(75.5, gps.bateriaActual());
+    }
+
     private static String texto(String sql, String id) throws Exception {
         try (Connection c = DatabaseConnectionManager.getInstance().getPostgresConnection();
              PreparedStatement s = c.prepareStatement(sql)) {

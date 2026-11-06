@@ -13,4 +13,10 @@ public interface ContenedorRepository extends CrudRepository<ContenedorAggregate
      * y lo deja INACTIVO. Sin vínculo vigente, falla.
      */
     void retirarSensor(String idContenedor, String idSensor, String motivo, LocalDateTime fecha);
+
+    /**
+     * Registra la última lectura del sensor (fecha y batería informada). Solo actualiza
+     * si la lectura es más reciente que la registrada.
+     */
+    void registrarUltimaLectura(String idSensor, LocalDateTime fecha, Double bateria);
 }

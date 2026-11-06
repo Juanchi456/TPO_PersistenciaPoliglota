@@ -23,4 +23,13 @@ Assert-LastExit "No se pudo copiar el script de Neo4j."
 docker exec neo4j_nosql sh -c 'cypher-shell -u "${NEO4J_AUTH%%/*}" -p "${NEO4J_AUTH#*/}" -f /tmp/seed-envio-prueba-neo4j.cypher > /dev/null'
 Assert-LastExit "La proyeccion de envios de prueba en Neo4j fallo."
 
+Write-Host "MongoDB: cargando lecturas e incidente de los envios de prueba..." -ForegroundColor Yellow
+docker cp "$PSScriptRoot\seed-envio-prueba-mongodb.js" mongodb_nosql:/tmp/seed-envio-prueba-mongodb.js
+Assert-LastExit "No se pudo copiar el script de MongoDB."
+docker exec mongodb_nosql sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --file /tmp/seed-envio-prueba-mongodb.js'
+Assert-LastExit "La carga de lecturas de prueba en MongoDB fallo."
+
+Write-Host "PostgreSQL: registrando la ultima lectura de cada sensor..." -ForegroundColor Yellow
+& "$PSScriptRoot\sincronizar-ultima-lectura.ps1"
+
 Write-Host "Envios de prueba cargados correctamente." -ForegroundColor Green

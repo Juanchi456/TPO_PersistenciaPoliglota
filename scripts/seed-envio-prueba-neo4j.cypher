@@ -37,7 +37,9 @@ SET c.codigo_internacional = contenedor.codigo, c.tipo = contenedor.tipo,
 UNWIND [
   {id: 'TEST-SENS-001', serie: 'TEST-SER-001', tipo: 'TEMPERATURA', estado: 'ACTIVO'},
   {id: 'TEST-SENS-002', serie: 'TEST-SER-002', tipo: 'GPS', estado: 'ACTIVO'},
-  {id: 'TEST-SENS-003', serie: 'TEST-SER-003', tipo: 'HUMEDAD', estado: 'ERROR'}
+  {id: 'TEST-SENS-003', serie: 'TEST-SER-003', tipo: 'HUMEDAD', estado: 'ERROR'},
+  {id: 'TEST-SENS-004', serie: 'TEST-SER-004', tipo: 'GPS', estado: 'ACTIVO'},
+  {id: 'TEST-SENS-005', serie: 'TEST-SER-005', tipo: 'GPS', estado: 'ACTIVO'}
 ] AS sensor
 MERGE (s:Sensor {id_sensor: sensor.id})
 SET s.numero_serie = sensor.serie, s.tipo = sensor.tipo,
@@ -98,7 +100,9 @@ MERGE (t)-[:PROVISTO_POR]->(p);
 UNWIND [
   {contenedor: 'TEST-CONT-001', sensor: 'TEST-SENS-001'},
   {contenedor: 'TEST-CONT-002', sensor: 'TEST-SENS-002'},
-  {contenedor: 'TEST-CONT-003', sensor: 'TEST-SENS-003'}
+  {contenedor: 'TEST-CONT-003', sensor: 'TEST-SENS-003'},
+  {contenedor: 'TEST-CONT-001', sensor: 'TEST-SENS-004'},
+  {contenedor: 'TEST-CONT-003', sensor: 'TEST-SENS-005'}
 ] AS dato
 MATCH (c:Contenedor {id_contenedor: dato.contenedor})
 MATCH (s:Sensor {id_sensor: dato.sensor})

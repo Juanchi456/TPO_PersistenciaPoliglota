@@ -30,4 +30,7 @@ Assert-LastExit "No se pudo copiar el script de MongoDB."
 docker exec mongodb_nosql sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --file /tmp/seed-analitica-mongodb.js'
 Assert-LastExit "La carga historica en MongoDB fallo."
 
+Write-Host "PostgreSQL: registrando la ultima lectura de cada sensor..." -ForegroundColor Yellow
+& "$PSScriptRoot\sincronizar-ultima-lectura.ps1"
+
 Write-Host "Datos historicos cargados correctamente." -ForegroundColor Green

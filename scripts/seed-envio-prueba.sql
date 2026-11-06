@@ -35,7 +35,10 @@ VALUES
     ('TEST-SENS-001', 'TEST-SER-001', 'TEMPERATURA', 'Sensor Test', 'ST-100', TIMESTAMP '2026-11-02 00:00:00', 'ACTIVO', 95.00),
     ('TEST-SENS-002', 'TEST-SER-002', 'GPS', 'Sensor Test', 'SG-200', TIMESTAMP '2026-11-02 00:00:00', 'ACTIVO', 90.00),
     -- En ERROR: al simular lecturas, las de este sensor abren un incidente SENSOR_EN_ERROR.
-    ('TEST-SENS-003', 'TEST-SER-003', 'HUMEDAD', 'Sensor Test', 'SH-300', TIMESTAMP '2026-11-02 00:00:00', 'ERROR', 88.00)
+    ('TEST-SENS-003', 'TEST-SER-003', 'HUMEDAD', 'Sensor Test', 'SH-300', TIMESTAMP '2026-11-02 00:00:00', 'ERROR', 88.00),
+    -- G18: cada contenedor tiene su sensor GPS.
+    ('TEST-SENS-004', 'TEST-SER-004', 'GPS', 'Sensor Test', 'SG-200', TIMESTAMP '2026-11-01 00:00:00', 'ACTIVO', 92.00),
+    ('TEST-SENS-005', 'TEST-SER-005', 'GPS', 'Sensor Test', 'SG-200', TIMESTAMP '2026-11-03 00:00:00', 'ACTIVO', 93.00)
 ON CONFLICT (id_sensor) DO UPDATE SET estado_actual = EXCLUDED.estado_actual,
                                        bateria_actual = EXCLUDED.bateria_actual;
 
@@ -43,7 +46,9 @@ INSERT INTO contenedor_sensor (id_contenedor, id_sensor, fecha_desde)
 VALUES
     ('TEST-CONT-001', 'TEST-SENS-001', TIMESTAMP '2026-11-02 00:00:00'),
     ('TEST-CONT-002', 'TEST-SENS-002', TIMESTAMP '2026-11-02 00:00:00'),
-    ('TEST-CONT-003', 'TEST-SENS-003', TIMESTAMP '2026-11-02 00:00:00')
+    ('TEST-CONT-003', 'TEST-SENS-003', TIMESTAMP '2026-11-02 00:00:00'),
+    ('TEST-CONT-001', 'TEST-SENS-004', TIMESTAMP '2026-11-01 00:00:00'),
+    ('TEST-CONT-003', 'TEST-SENS-005', TIMESTAMP '2026-11-03 00:00:00')
 ON CONFLICT (id_contenedor, id_sensor, fecha_desde) DO NOTHING;
 
 -- Borra todos los envíos TEST-ENV-*, no solo los tres de esta semilla: así no

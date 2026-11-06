@@ -9,9 +9,7 @@ import com.uade.tpo.model.relacional.Sensor;
 import org.bson.Document;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
@@ -74,12 +72,28 @@ public class SimuladorIoTService {
         if (!lecturas.isEmpty()) {
             MongoCollection<Document> collection = database.getCollection("LecturasIoT");
             collection.insertMany(lecturas);
+            registrarUltimasLecturas(lecturas);
         }
         log.info("Simulación IoT: {} lectura(s) para {} sensor(es), {} con falla ({} ronda(s))",
                 lecturas.size(), sensores, sensoresConFalla, cantidadRondas);
         MonitoreoService.ProcessingResult processing = monitoreo.procesarLecturas();
         return new SimulationResult(lecturas.size(), sensores, sensoresConFalla,
                 processing.alertasGeneradas(), processing.incidentesGenerados());
+    }
+
+    /**
+     * Después de guardar las lecturas en MongoDB, registra en PostgreSQL la última de cada
+     * sensor (fecha y batería). Se hace a continuación, sin eventos: si falla, las lecturas
+     * ya quedaron guardadas y el error se informa.
+     */
+    private void registrarUltimasLecturas(List<Document> lecturas) {
+        java.util.Map<String, Document> ultimas = new java.util.HashMap<>();
+        for (Document lectura : lecturas) {
+            ultimas.merge(lectura.getString("id_sensor"), lectura, (a, b) ->
+                    a.getDate("fecha_y_hora").after(b.getDate("fecha_y_hora")) ? a : b);
+        }
+        ultimas.forEach((sensor, lectura) -> contenedores.registrarUltimaLectura(sensor,
+                Fechas.local(lectura.getDate("fecha_y_hora")), lectura.getDouble("nivel_de_bateria")));
     }
 
     private Document crearLectura(ContenedorAggregate aggregate, Sensor sensor,
@@ -90,8 +104,10 @@ public class SimuladorIoTService {
         double vibracion = anomalia ? 8.0 : 1.0;
         double bateria = Math.max(0.0, (sensor.bateriaActual() == null ? 100.0 : sensor.bateriaActual())
                 - ronda * 0.1);
-        double longitud = -58.3816 + ronda * 0.001;
-        double latitud = -34.6037 + ronda * 0.001;
+        // El contenedor avanza un poco desde su última posición conocida.
+        double[] inicio = ultimaPosicion(aggregate.contenedor().idContenedor());
+        double longitud = redondear(inicio[0] + ronda * 0.001);
+        double latitud = redondear(inicio[1] + ronda * 0.001);
 
         Document sensorDocument = new Document("id_sensor", sensor.idSensor())
                 .append("tipo", sensor.tipo())
@@ -113,6 +129,26 @@ public class SimuladorIoTService {
                 .append("sensor", sensorDocument)
                 .append("calidad", conFalla ? "SENSOR_CON_FALLA"
                         : anomalia ? "FUERA_DE_RANGO_POTENCIAL" : "VALIDA");
+    }
+
+    /** Última posición GPS registrada del contenedor; Buenos Aires si no tiene lecturas. */
+    private double[] ultimaPosicion(String idContenedor) {
+        Document ultima = database.getCollection("LecturasIoT")
+                .find(com.mongodb.client.model.Filters.and(
+                        com.mongodb.client.model.Filters.eq("id_contenedor", idContenedor),
+                        com.mongodb.client.model.Filters.exists("posicion_gps")))
+                .sort(new Document("fecha_y_hora", -1))
+                .first();
+        if (ultima != null && ultima.get("posicion_gps") instanceof Document punto
+                && punto.get("coordinates") instanceof List<?> coordenadas && coordenadas.size() == 2
+                && coordenadas.get(0) instanceof Number lon && coordenadas.get(1) instanceof Number lat) {
+            return new double[]{lon.doubleValue(), lat.doubleValue()};
+        }
+        return new double[]{-58.3816, -34.6037};
+    }
+
+    private static double redondear(double valor) {
+        return Math.round(valor * 100000.0) / 100000.0;
     }
 
     public record SimulationResult(int lecturasGeneradas, int sensores, int sensoresConFalla,

@@ -15,10 +15,7 @@ import com.uade.tpo.repository.RepositoryException;
 import org.bson.Document;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.function.Supplier;
 

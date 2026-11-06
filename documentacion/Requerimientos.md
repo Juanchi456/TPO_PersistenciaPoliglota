@@ -172,8 +172,8 @@ falla la facturación o una cuenta corriente, el envío tampoco se confirma.
 
 ### Estado de implementación
 
-Implementado en el menú `[6] Analitica, reportes y predicciones` (detalle en
-`plan_analitica_reportes.md`), con datos históricos de
+Implementado en el menú `[6] Analitica, reportes y predicciones` (fórmulas y
+decisiones en `contexto.md`), con datos históricos de
 `scripts/seed-analitica.ps1`:
 
 | Requisito | Opción | Motores |

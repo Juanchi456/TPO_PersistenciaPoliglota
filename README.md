@@ -191,12 +191,14 @@ que se convierten a ella al leerlos.
 ```
 
 Cada script carga sus datos en los motores que correspondan, uno después del
-otro, y puede volver a ejecutarse sin duplicar información. Juntos dejan:
+otro, y puede volver a ejecutarse sin duplicar información. Los que cargan
+lecturas registran después la última lectura de cada sensor en PostgreSQL
+(`sincronizar-ultima-lectura.ps1`). Juntos dejan:
 
 - usuarios de ambos roles y sesiones activas y cerradas;
 - clientes, proveedores y operadores logísticos;
-- envíos completos con contenedores, sensores, tramos, facturas y movimientos
-  de cuenta corriente;
+- envíos completos con contenedores, sensores (cada contenedor con su GPS),
+  lecturas IoT, tramos, facturas y movimientos de cuenta corriente;
 - un historial de envíos de 2026 con lecturas IoT, alertas, incidentes y
   patrones deliberados de atrasos y anomalías, para que la analítica y las
   predicciones den resultados significativos;
