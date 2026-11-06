@@ -34,7 +34,7 @@ class FinanzasIntegrationTest {
 
     @BeforeAll
     static void setUp() throws SQLException {
-        assumeTrue(numero("SELECT COUNT(*) FROM envio WHERE id_envio LIKE 'TEST-ENV-00_'").intValue() == 3,
+        assumeTrue(numero("SELECT COUNT(*) FROM envio WHERE id_envio BETWEEN 'ENV-2026-0062' AND 'ENV-2026-0067'").intValue() == 6,
                 "Ejecutar scripts/seed-envio-prueba.ps1 antes de esta prueba");
         service = new FinanzasService();
     }
@@ -46,7 +46,7 @@ class FinanzasIntegrationTest {
                     UPDATE factura f SET estado = 'Pendiente'
                     FROM pago p
                     WHERE p.medio_pago = ? AND p.id_factura = f.id_factura
-                      AND p.fecha_emision_factura = f.fecha_emision AND f.id_envio <> 'TEST-ENV-003'
+                      AND p.fecha_emision_factura = f.fecha_emision AND f.id_envio <> 'ENV-2026-0064'
                     """);
             ejecutar(c, """
                     DELETE FROM movimiento_cuenta mc USING pago p
@@ -77,13 +77,13 @@ class FinanzasIntegrationTest {
                 SELECT mc.importe FROM movimiento_cuenta mc
                 JOIN cuenta_corriente cc ON cc.id_cuenta = mc.id_cuenta
                 WHERE cc.id_tercero = 9102 AND cc.tipo_cuenta = 'OPERADOR_LOGISTICO'
-                  AND mc.tipo = 'CREDITO' AND mc.concepto = 'Servicio contratado: tramo TEST-TRAMO-001-A'
+                  AND mc.tipo = 'CREDITO' AND mc.concepto = 'Servicio contratado: tramo ENV-2026-0062-T1'
                 """));
         assertEquals(new BigDecimal("200.00"), numero("""
                 SELECT mc.importe FROM movimiento_cuenta mc
                 JOIN cuenta_corriente cc ON cc.id_cuenta = mc.id_cuenta
                 WHERE cc.id_tercero = 9101 AND cc.tipo_cuenta = 'PROVEEDOR'
-                  AND mc.tipo = 'CREDITO' AND mc.concepto = 'Servicio contratado: tramo TEST-TRAMO-001-A'
+                  AND mc.tipo = 'CREDITO' AND mc.concepto = 'Servicio contratado: tramo ENV-2026-0062-T1'
                 """));
     }
 
@@ -96,15 +96,15 @@ class FinanzasIntegrationTest {
 
     @Test
     void facturaCobradaPorCompletoQuedaPagadaYSaleDePendientes() throws SQLException {
-        assertEquals(1, numero("SELECT COUNT(*) FROM factura WHERE id_envio = 'TEST-ENV-003' AND estado = 'Pagado'").intValue());
-        assertTrue(service.facturasPendientes(9003).stream().noneMatch(f -> "TEST-ENV-003".equals(f.idEnvio())));
+        assertEquals(1, numero("SELECT COUNT(*) FROM factura WHERE id_envio = 'ENV-2026-0064' AND estado = 'Pagado'").intValue());
+        assertTrue(service.facturasPendientes(9003).stream().noneMatch(f -> "ENV-2026-0064".equals(f.idEnvio())));
     }
 
     @Test
     void cobroImputadoAFacturaReduceElSaldoDelCliente() {
         BigDecimal antes = saldo(9001, "CLIENTE");
         FacturaPendiente factura = service.facturasPendientes(9001).stream()
-                .filter(f -> "TEST-ENV-001".equals(f.idEnvio())).findFirst().orElseThrow();
+                .filter(f -> "ENV-2026-0062".equals(f.idEnvio())).findFirst().orElseThrow();
         assertEquals(new BigDecimal("1000.00"), factura.pendiente());
 
         service.registrarCobro(pago(9001, "100.00", factura.idFactura()));
@@ -128,7 +128,7 @@ class FinanzasIntegrationTest {
     @Test
     void noSePuedeCobrarMasDeLoPendienteDeLaFactura() {
         FacturaPendiente factura = service.facturasPendientes(9001).stream()
-                .filter(f -> "TEST-ENV-001".equals(f.idEnvio())).findFirst().orElseThrow();
+                .filter(f -> "ENV-2026-0062".equals(f.idEnvio())).findFirst().orElseThrow();
 
         assertThrows(IllegalArgumentException.class, () -> service.registrarCobro(
                 pago(9001, factura.pendiente().add(BigDecimal.ONE).toPlainString(), factura.idFactura())));
@@ -154,7 +154,7 @@ class FinanzasIntegrationTest {
 
         assertEquals(new BigDecimal("200.00"), antes.totalPagado(), "Pago de prueba del seed (2026-11-15)");
         assertTrue(antes.totalContratado().compareTo(new BigDecimal("680.00")) >= 0,
-                "Incluye los servicios de los tramos TEST-ENV-* (200 + 320 + 160)");
+                "Incluye los servicios de los tramos de los envíos de prueba (200 + 320 + 160)");
         assertEquals(antes.totalPagado().subtract(antes.totalContratado()), antes.saldoPeriodo());
         assertEquals(saldo(9101, "PROVEEDOR"), antes.saldoAlCierre(), "Sin movimientos posteriores al período");
         assertTrue(service.cerrarMes(desde, hasta).stream()

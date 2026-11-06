@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-# Carga los datos históricos TEST-HIST-* en los tres motores, uno tras otro:
+# Carga los envíos históricos ENV-2026-0001 a 0061 en los tres motores, uno tras otro:
 # PostgreSQL (fuente de verdad), Neo4j (proyección) y MongoDB (telemetría e incidentes).
 # Las credenciales se toman de las variables de entorno de cada contenedor.
 

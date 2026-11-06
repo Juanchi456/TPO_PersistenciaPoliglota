@@ -34,9 +34,9 @@ class PrediccionIntegrationTest {
     @BeforeAll
     static void setUp() throws Exception {
         try (Connection c = DatabaseConnectionManager.getInstance().getPostgresConnection();
-             PreparedStatement s = c.prepareStatement("SELECT count(*) FROM envio WHERE id_envio LIKE 'TEST-HIST-%'");
+             PreparedStatement s = c.prepareStatement("SELECT count(*) FROM envio WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061'");
              ResultSet r = s.executeQuery()) {
-            assumeTrue(r.next() && r.getLong(1) >= 24, "Ejecutar scripts/seed-analitica.ps1 antes de esta prueba");
+            assumeTrue(r.next() && r.getLong(1) >= 61, "Ejecutar scripts/seed-analitica.ps1 antes de esta prueba");
         }
         service = new PrediccionService();
         calculadas = service.calcularYGuardar();
@@ -54,7 +54,7 @@ class PrediccionIntegrationTest {
 
     @Test
     void envioDelCliente9002APortugalTieneRiesgoAltoPorSuHistorial() {
-        PrediccionAtraso p = buscar("TEST-HIST-021");
+        PrediccionAtraso p = buscar("ENV-2026-0056");
         assertEquals(BaseHistorica.CLIENTE_PAIS, p.base());
         assertEquals(new BigDecimal("1.00"), p.riesgoHistorico());
         assertTrue(p.incidentesSinResolver() >= 1);
@@ -63,16 +63,16 @@ class PrediccionIntegrationTest {
 
     @Test
     void envioYaDemoradoTieneProbabilidadUnoYChileRiesgoBajo() {
-        assertEquals(BaseHistorica.YA_DEMORADO, buscar("TEST-HIST-022").base());
-        assertEquals(new BigDecimal("1.00"), buscar("TEST-HIST-022").probabilidad());
-        assertEquals(NivelRiesgo.BAJO, buscar("TEST-HIST-023").nivel());
+        assertEquals(BaseHistorica.YA_DEMORADO, buscar("ENV-2026-0053").base());
+        assertEquals(new BigDecimal("1.00"), buscar("ENV-2026-0053").probabilidad());
+        assertEquals(NivelRiesgo.BAJO, buscar("ENV-2026-0061").nivel());
     }
 
     @Test
     void lasPrediccionesQuedanGuardadasYElReporteLasCruzaConPostgres() {
         List<ReportePrediccionFila> altas = service.reportePredictivo(NivelRiesgo.ALTO, true);
         ReportePrediccionFila fila = altas.stream()
-                .filter(f -> f.prediccion().idEnvio().equals("TEST-HIST-021")).findFirst().orElseThrow();
+                .filter(f -> f.prediccion().idEnvio().equals("ENV-2026-0056")).findFirst().orElseThrow();
         assertTrue(fila.vigente());
         assertEquals("EN_TRANSITO", fila.envio().estado());
         assertTrue(altas.stream().allMatch(f -> f.prediccion().nivel() == NivelRiesgo.ALTO));

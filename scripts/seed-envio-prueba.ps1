@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-# Carga los datos TEST-* de generación de envíos en PostgreSQL y luego su
+# Carga los envíos de prueba ENV-2026-0062 a 0067 en PostgreSQL y luego su
 # proyección en Neo4j. Las credenciales se toman de las variables de entorno de
 # cada contenedor. docker cp conserva los bytes UTF-8 (canalizar Get-Content
 # hacia docker exec corrompe acentos y eñes en Windows PowerShell 5.1).

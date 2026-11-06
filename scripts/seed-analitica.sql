@@ -1,13 +1,15 @@
 -- Datos históricos reproducibles para Analítica, Reportes y Predicciones.
--- Carga 24 envíos TEST-HIST-* (enero a noviembre de 2026) con fechas reales,
--- atrasos deliberados, tramos con operadores/proveedores, contenedores con
--- asignaciones cerradas y efectos financieros equivalentes a la generación.
--- Patrones intencionales:
---   * Cliente 9002 -> Portugal (Lisboa): siempre se atrasa.
---   * Ruta Rosario -> Santos (Brasil): atrasos frecuentes e incidentes.
---   * Mendoza -> Santiago (Chile) y vuelos a Miami: puntuales.
---   * Operador 9104 (tramos marítimos): concentra las demoras.
--- Es autónomo (crea sus maestros si faltan) e idempotente para TEST-HIST-*.
+-- Carga 61 envíos ENV-2026-0001 a ENV-2026-0061 (enero a noviembre de 2026) con
+-- fechas reales, atrasos deliberados, tramos con operadores/proveedores,
+-- contenedores con asignaciones cerradas y efectos financieros equivalentes a la
+-- generación. Patrones intencionales:
+--   * Bodegas Altos de Córdoba (9002) -> Portugal (Lisboa): siempre se atrasa.
+--   * Rutas a Santos (Brasil): atrasos frecuentes, alertas e incidentes.
+--   * Mendoza/Córdoba -> Santiago (Chile), vuelos a Miami, Ciudad de México y
+--     Lima, y camiones a Montevideo y Asunción: puntuales.
+--   * Agencia Marítima del Sur (9104, tramos marítimos): concentra las demoras;
+--     Ultramar Logística (9111) cumple los plazos.
+-- Es autónomo (crea sus maestros si faltan) e idempotente para sus envíos.
 -- Generado a partir de un único conjunto de datos compartido con
 -- seed-analitica-neo4j.cypher y seed-analitica-mongodb.js.
 
@@ -15,69 +17,139 @@ BEGIN;
 
 INSERT INTO tercero (id_tercero, tipo_persona, razon_social, cuit, email, telefono, direccion, pais, estado)
 VALUES
-    (9001, 'JURIDICA', 'Cliente de Prueba Logistica 1', '20-90010001-7', 'cliente.test.1@logistica.local', '11-4900-9001', 'Av. Cliente 9001', 'Argentina', 'ACTIVO'),
-    (9002, 'JURIDICA', 'Cliente de Prueba Logistica 2', '20-90010002-6', 'cliente.test.2@logistica.local', '11-4900-9002', 'Av. Cliente 9002', 'Argentina', 'ACTIVO'),
-    (9003, 'JURIDICA', 'Cliente de Prueba Logistica 3', '20-90010003-5', 'cliente.test.3@logistica.local', '11-4900-9003', 'Av. Cliente 9003', 'Argentina', 'ACTIVO'),
-    (9004, 'JURIDICA', 'Cliente de Prueba Logistica 4', '20-90010004-4', 'cliente.test.4@logistica.local', '261-490-9004', 'Av. Cliente 9004', 'Argentina', 'ACTIVO'),
-    (9101, 'JURIDICA', 'Proveedor de Transporte Test 1', '30-91010001-9', 'tercero.test.9101@logistica.local', '11-4900-9101', 'Av. Logistica 9101', 'Argentina', 'ACTIVO'),
-    (9102, 'JURIDICA', 'Operador Logistico Test 1', '30-91020001-8', 'tercero.test.9102@logistica.local', '11-4900-9102', 'Av. Logistica 9102', 'Argentina', 'ACTIVO'),
-    (9103, 'JURIDICA', 'Proveedor de Transporte Test 2', '30-91030001-7', 'tercero.test.9103@logistica.local', '11-4900-9103', 'Av. Logistica 9103', 'Argentina', 'ACTIVO'),
-    (9104, 'JURIDICA', 'Operador Logistico Test 2', '30-91040001-6', 'tercero.test.9104@logistica.local', '11-4900-9104', 'Av. Logistica 9104', 'Argentina', 'ACTIVO'),
-    (9105, 'JURIDICA', 'Aerolinea de Carga Test', '30-91050001-5', 'tercero.test.9105@logistica.local', '11-4900-9105', 'Av. Logistica 9105', 'Argentina', 'ACTIVO'),
-    (9106, 'JURIDICA', 'Operador Logistico Test 3', '30-91060001-4', 'tercero.test.9106@logistica.local', '11-4900-9106', 'Av. Logistica 9106', 'Argentina', 'ACTIVO'),
-    (9107, 'JURIDICA', 'Ferrocarril de Carga Test', '30-91070001-3', 'tercero.test.9107@logistica.local', '11-4900-9107', 'Av. Logistica 9107', 'Argentina', 'ACTIVO')
+    (9001, 'JURIDICA', 'Frigorífico La Pampeana S.A.', '30-70845123-8', 'comex@lapampeana.com.ar', '+54 11 4943-7120', 'Av. Juan de Garay 2850, CABA', 'Argentina', 'ACTIVO'),
+    (9002, 'JURIDICA', 'Bodegas Altos de Córdoba S.A.', '30-71230456-8', 'exportaciones@altosdecordoba.com.ar', '+54 351 427-8810', 'Ruta Provincial 5 km 12, Alta Gracia, Córdoba', 'Argentina', 'ACTIVO'),
+    (9003, 'JURIDICA', 'Textil Río de la Plata S.R.L.', '30-70518392-5', 'logistica@textilrdp.com.ar', '+54 11 4855-3021', 'Av. Warnes 1650, CABA', 'Argentina', 'ACTIVO'),
+    (9004, 'JURIDICA', 'Frutas del Valle de Uco S.A.', '30-71654208-0', 'despachos@frutasdeuco.com.ar', '+54 2622 42-2190', 'Ruta Nacional 40 km 3080, Tunuyán, Mendoza', 'Argentina', 'ACTIVO'),
+    (9005, 'JURIDICA', 'Agroexportadora del Litoral S.A.', '30-70992374-5', 'embarques@agrolitoral.com.ar', '+54 341 440-6672', 'Av. Wheelwright 1820, Rosario, Santa Fe', 'Argentina', 'ACTIVO'),
+    (9006, 'JURIDICA', 'Laboratorios Farmacéuticos Tandil S.A.', '30-71388015-5', 'supplychain@labtandil.com.ar', '+54 249 442-5590', 'Av. Santamarina 1350, Tandil, Buenos Aires', 'Argentina', 'ACTIVO'),
+    (9007, 'JURIDICA', 'Pesquera Bahía Blanca S.A.', '30-70763241-7', 'operaciones@pesquerabb.com.ar', '+54 291 457-3310', 'Av. Mascarello 3200, Ingeniero White, Bahía Blanca', 'Argentina', 'ACTIVO'),
+    (9008, 'JURIDICA', 'Citrícola del Tucumán S.A.', '30-71102987-3', 'comercioexterior@citricolatucuman.com.ar', '+54 381 433-9045', 'Av. Brígido Terán 800, San Miguel de Tucumán', 'Argentina', 'ACTIVO'),
+    (9009, 'JURIDICA', 'Molinos Harineros del Sur S.A.', '30-70218845-4', 'ventas.exterior@molinosdelsur.com.ar', '+54 2284 42-6630', 'Av. Del Valle 4200, Olavarría, Buenos Aires', 'Argentina', 'ACTIVO'),
+    (9010, 'JURIDICA', 'Cooperativa Láctea Santafesina Ltda.', '30-71593307-8', 'exportaciones@lacteasantafesina.com.ar', '+54 3492 43-1875', 'Bv. Lehmann 950, Rafaela, Santa Fe', 'Argentina', 'ACTIVO'),
+    (9011, 'JURIDICA', 'Aceites del Centro S.A.', '30-70847160-3', 'logistica@aceitesdelcentro.com.ar', '+54 353 452-7700', 'Ruta Nacional 158 km 230, Villa María, Córdoba', 'Argentina', 'ACTIVO'),
+    (9012, 'JURIDICA', 'Vinícola Andina S.A.', '30-71320764-7', 'export@vinicolaandina.com.ar', '+54 261 498-2240', 'Carril Rodríguez Peña 2850, Maipú, Mendoza', 'Argentina', 'ACTIVO'),
+    (9013, 'JURIDICA', 'Yerbatera Misionera S.A.', '30-70672418-0', 'despachos@yerbateramisionera.com.ar', '+54 376 444-1590', 'Av. Uruguay 3150, Posadas, Misiones', 'Argentina', 'ACTIVO'),
+    (9014, 'JURIDICA', 'Autopartes Rosario S.A.', '30-71038527-7', 'comex@autopartesrosario.com.ar', '+54 341 456-3390', 'Av. Presidente Perón 7400, Rosario, Santa Fe', 'Argentina', 'ACTIVO'),
+    (9101, 'JURIDICA', 'Transportes Ruta 9 S.R.L.', '30-70415566-9', 'trafico@transportesruta9.com.ar', '+54 341 458-2210', 'Av. Circunvalación 2350, Rosario, Santa Fe', 'Argentina', 'ACTIVO'),
+    (9102, 'JURIDICA', 'Rioplatense Operaciones Logísticas S.A.', '30-70630918-3', 'operaciones@rioplatenselog.com.ar', '+54 11 4317-6600', 'Av. Ramón S. Castillo 1580, CABA', 'Argentina', 'ACTIVO'),
+    (9103, 'JURIDICA', 'Naviera Atlántico Sur S.A.', '30-70288143-5', 'reservas@navieraatlanticosur.com.ar', '+54 11 5272-4100', 'Av. Eduardo Madero 940 piso 12, CABA', 'Argentina', 'ACTIVO'),
+    (9104, 'JURIDICA', 'Agencia Marítima del Sur S.A.', '30-70857702-9', 'agencia@maritimadelsur.com.ar', '+54 11 4311-9080', '25 de Mayo 555 piso 8, CABA', 'Argentina', 'ACTIVO'),
+    (9105, 'JURIDICA', 'Aerocargas Pampa S.A.', '30-71047736-8', 'cargas@aeropampa.com.ar', '+54 11 5480-2200', 'Terminal de Cargas, Aeropuerto Internacional Ezeiza', 'Argentina', 'ACTIVO'),
+    (9106, 'JURIDICA', 'Cordillera Logística Integral S.A.', '30-71519284-1', 'coordinacion@cordilleralogistica.com.ar', '+54 261 431-7755', 'Acceso Este 3450, Guaymallén, Mendoza', 'Argentina', 'ACTIVO'),
+    (9107, 'JURIDICA', 'EuroRail Cargo Argentina S.A.', '30-71736451-8', 'comercial@eurorailcargo.com.ar', '+54 11 4311-5050', 'Av. Leandro N. Alem 1110 piso 4, CABA', 'Argentina', 'ACTIVO'),
+    (9108, 'JURIDICA', 'Camiones del Litoral S.R.L.', '30-70376829-2', 'despacho@camionesdellitoral.com.ar', '+54 341 462-1180', 'Av. Pellegrini 5400, Rosario, Santa Fe', 'Argentina', 'ACTIVO'),
+    (9109, 'JURIDICA', 'Puerto Nuevo Operadores S.A.', '30-70944512-6', 'operaciones@puertonuevoop.com.ar', '+54 11 4310-2770', 'Av. Edison 1100, Puerto Nuevo, CABA', 'Argentina', 'ACTIVO'),
+    (9110, 'JURIDICA', 'Línea Naviera Cruz del Sur S.A.', '30-71285604-8', 'booking@navieracruzdelsur.com.ar', '+54 11 5031-8800', 'Av. Alicia Moreau de Justo 1150, CABA', 'Argentina', 'ACTIVO'),
+    (9111, 'JURIDICA', 'Ultramar Logística S.A.', '30-70511299-8', 'trafico@ultramarlogistica.com.ar', '+54 11 4515-6300', 'Tucumán 141 piso 6, CABA', 'Argentina', 'ACTIVO'),
+    (9112, 'JURIDICA', 'Transportes Frigoríficos Patagonia S.R.L.', '30-71450877-2', 'flota@frigopatagonia.com.ar', '+54 291 455-6040', 'Ruta Nacional 3 km 698, Bahía Blanca', 'Argentina', 'ACTIVO'),
+    (9113, 'JURIDICA', 'Andes Air Cargo S.A.', '30-71862034-8', 'ventas@andesaircargo.com.ar', '+54 11 5480-7710', 'Terminal de Cargas, Aeropuerto Internacional Ezeiza', 'Argentina', 'ACTIVO'),
+    (9114, 'JURIDICA', 'Transglobal Forwarding S.A.', '30-70693442-8', 'air@transglobalfwd.com.ar', '+54 11 4893-1200', 'Av. del Libertador 6350 piso 3, CABA', 'Argentina', 'ACTIVO'),
+    (9115, 'JURIDICA', 'Expreso Mercosur S.R.L.', '30-70925183-6', 'cargas@expresomercosur.com.ar', '+54 11 4209-7740', 'Av. Mitre 3600, Avellaneda, Buenos Aires', 'Argentina', 'ACTIVO'),
+    (9116, 'JURIDICA', 'Naviera Interoceánica S.A.', '30-71467290-4', 'bookings@navierainteroceanica.com.ar', '+54 11 5368-2100', 'Av. Leandro N. Alem 855 piso 10, CABA', 'Argentina', 'ACTIVO'),
+    (9117, 'JURIDICA', 'Fletes Andinos S.R.L.', '30-70584631-2', 'operaciones@fletesandinos.com.ar', '+54 261 445-8020', 'Lateral Sur Acceso Este 2100, Godoy Cruz, Mendoza', 'Argentina', 'ACTIVO'),
+    (9118, 'JURIDICA', 'Aerolíneas de Carga del Sur S.A.', '30-71209845-3', 'reservas@cargadelsur.com.ar', '+54 11 5480-3900', 'Terminal de Cargas, Aeropuerto Internacional Ezeiza', 'Argentina', 'ACTIVO'),
+    (9119, 'JURIDICA', 'Mercosur Cargo Operaciones S.A.', '30-70753963-8', 'trafico@mercosurcargo.com.ar', '+54 11 4362-5510', 'Av. Pedro de Mendoza 2200, La Boca, CABA', 'Argentina', 'ACTIVO'),
+    (9120, 'JURIDICA', 'Logística Litoral Norte S.A.', '30-71136478-8', 'coordinacion@litoralnorte.com.ar', '+54 376 442-7065', 'Ruta Nacional 12 km 1335, Garupá, Misiones', 'Argentina', 'ACTIVO'),
+    (9121, 'JURIDICA', 'Andes Freight S.A.', '30-70461927-4', 'ops@andesfreight.com.ar', '+54 261 429-3310', 'Av. Mitre 1650, Las Heras, Mendoza', 'Argentina', 'ACTIVO'),
+    (9122, 'JURIDICA', 'Atlántica Shipping Agency S.A.', '30-71582036-2', 'agencia@atlanticashipping.com.ar', '+54 11 4313-8470', 'Av. Corrientes 222 piso 9, CABA', 'Argentina', 'ACTIVO')
 ON CONFLICT (id_tercero) DO NOTHING;
 
 INSERT INTO tercero_rol (id_tercero, rol)
-VALUES (9001, 'CLIENTE'), (9002, 'CLIENTE'), (9003, 'CLIENTE'), (9004, 'CLIENTE'), (9101, 'PROVEEDOR'), (9102, 'OPERADOR_LOGISTICO'), (9103, 'PROVEEDOR'), (9104, 'OPERADOR_LOGISTICO'), (9105, 'PROVEEDOR'), (9106, 'OPERADOR_LOGISTICO'), (9107, 'PROVEEDOR')
+VALUES (9001, 'CLIENTE'), (9002, 'CLIENTE'), (9003, 'CLIENTE'), (9004, 'CLIENTE'), (9005, 'CLIENTE'), (9006, 'CLIENTE'), (9007, 'CLIENTE'), (9008, 'CLIENTE'), (9009, 'CLIENTE'), (9010, 'CLIENTE'), (9011, 'CLIENTE'), (9012, 'CLIENTE'), (9013, 'CLIENTE'), (9014, 'CLIENTE'), (9101, 'PROVEEDOR'), (9102, 'OPERADOR_LOGISTICO'), (9103, 'PROVEEDOR'), (9104, 'OPERADOR_LOGISTICO'), (9105, 'PROVEEDOR'), (9106, 'OPERADOR_LOGISTICO'), (9107, 'PROVEEDOR'), (9108, 'PROVEEDOR'), (9109, 'OPERADOR_LOGISTICO'), (9110, 'PROVEEDOR'), (9111, 'OPERADOR_LOGISTICO'), (9112, 'PROVEEDOR'), (9113, 'PROVEEDOR'), (9114, 'OPERADOR_LOGISTICO'), (9115, 'PROVEEDOR'), (9116, 'PROVEEDOR'), (9117, 'PROVEEDOR'), (9118, 'PROVEEDOR'), (9119, 'OPERADOR_LOGISTICO'), (9120, 'OPERADOR_LOGISTICO'), (9121, 'OPERADOR_LOGISTICO'), (9122, 'OPERADOR_LOGISTICO')
 ON CONFLICT (id_tercero, rol) DO NOTHING;
 
 INSERT INTO contenedor (id_contenedor, codigo_internacional, tipo, capacidad, estado)
 VALUES
-    ('TEST-HIST-CONT-01', 'THSU0000011', 'REFRIGERADO', '40T', 'ACTIVO'),
-    ('TEST-HIST-CONT-02', 'THSU0000022', 'SECO', '40T', 'ACTIVO'),
-    ('TEST-HIST-CONT-03', 'THSU0000033', 'REFRIGERADO', '20T', 'ACTIVO'),
-    ('TEST-HIST-CONT-04', 'THSU0000044', 'SECO', '20T', 'ACTIVO'),
-    ('TEST-HIST-CONT-05', 'THSU0000055', 'REFRIGERADO', '40T', 'ACTIVO')
+    ('CNT-0001', 'PLGU4136790', 'REFRIGERADO', '40T', 'ACTIVO'),
+    ('CNT-0002', 'PLGU4150587', 'SECO', '40T', 'ACTIVO'),
+    ('CNT-0003', 'PLGU4164370', 'REFRIGERADO', '20T', 'ACTIVO'),
+    ('CNT-0004', 'PLGU4178162', 'SECO', '20T', 'ACTIVO'),
+    ('CNT-0005', 'PLGU4191950', 'REFRIGERADO', '40T', 'ACTIVO'),
+    ('CNT-0006', 'PLGU4205740', 'REFRIGERADO', '40T', 'ACTIVO'),
+    ('CNT-0007', 'PLGU4219533', 'SECO', '40T', 'ACTIVO'),
+    ('CNT-0008', 'PLGU4233320', 'REFRIGERADO', '20T', 'ACTIVO'),
+    ('CNT-0009', 'PLGU4247113', 'SECO', '40T', 'ACTIVO'),
+    ('CNT-0010', 'PLGU4260901', 'REFRIGERADO', '40T', 'ACTIVO'),
+    ('CNT-0017', 'PLGU4357430', 'SECO', '40T', 'ACTIVO'),
+    ('CNT-0018', 'PLGU4371227', 'REFRIGERADO', '40T', 'ACTIVO'),
+    ('CNT-0019', 'PLGU4385010', 'SECO', '20T', 'ACTIVO'),
+    ('CNT-0020', 'PLGU4398803', 'REFRIGERADO', '20T', 'ACTIVO')
 ON CONFLICT (id_contenedor) DO NOTHING;
 
 INSERT INTO sensor (id_sensor, numero_serie, tipo, fabricante, modelo, fecha_instalacion, estado_actual, bateria_actual)
 VALUES
-    ('TEST-HIST-SENS-011', 'THS-SER-011', 'TEMPERATURA', 'Sensor Test', 'HIST-TEM', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-012', 'THS-SER-012', 'GPS', 'Sensor Test', 'HIST-GPS', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-021', 'THS-SER-021', 'HUMEDAD', 'Sensor Test', 'HIST-HUM', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-022', 'THS-SER-022', 'GPS', 'Sensor Test', 'HIST-GPS', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-031', 'THS-SER-031', 'TEMPERATURA', 'Sensor Test', 'HIST-TEM', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-032', 'THS-SER-032', 'GPS', 'Sensor Test', 'HIST-GPS', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-041', 'THS-SER-041', 'HUMEDAD', 'Sensor Test', 'HIST-HUM', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-042', 'THS-SER-042', 'GPS', 'Sensor Test', 'HIST-GPS', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-051', 'THS-SER-051', 'TEMPERATURA', 'Sensor Test', 'HIST-TEM', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
-    ('TEST-HIST-SENS-052', 'THS-SER-052', 'GPS', 'Sensor Test', 'HIST-GPS', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00)
+    ('SNS-0001', 'TL420-25-09220', 'TEMPERATURA', 'Termolog Instruments', 'TL-420 Reefer', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0002', 'GT900-25-17139', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0003', 'HS310-25-25058', 'HUMEDAD', 'Hygrosense', 'HS-310', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0004', 'GT900-25-32977', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0005', 'TL420-25-40896', 'TEMPERATURA', 'Termolog Instruments', 'TL-420 Reefer', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0006', 'GT900-25-48815', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0007', 'HS310-25-56734', 'HUMEDAD', 'Hygrosense', 'HS-310', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0008', 'GT900-25-64653', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0009', 'TL420-25-72572', 'TEMPERATURA', 'Termolog Instruments', 'TL-420 Reefer', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0010', 'GT900-25-80491', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0011', 'TL420-25-88410', 'TEMPERATURA', 'Termolog Instruments', 'TL-420 Reefer', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0012', 'GT900-25-96329', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0013', 'HS310-25-04248', 'HUMEDAD', 'Hygrosense', 'HS-310', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0014', 'GT900-25-12167', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0015', 'TL420-25-20086', 'TEMPERATURA', 'Termolog Instruments', 'TL-420 Reefer', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0016', 'GT900-25-28005', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0017', 'HS310-25-35924', 'HUMEDAD', 'Hygrosense', 'HS-310', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0018', 'GT900-25-43843', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0019', 'TL420-25-51762', 'TEMPERATURA', 'Termolog Instruments', 'TL-420 Reefer', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0020', 'GT900-25-59681', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0021', 'HS310-25-67600', 'HUMEDAD', 'Hygrosense', 'HS-310', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0022', 'GT900-25-75519', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0023', 'TL420-25-83438', 'TEMPERATURA', 'Termolog Instruments', 'TL-420 Reefer', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0024', 'GT900-25-91357', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0025', 'HS310-25-99276', 'HUMEDAD', 'Hygrosense', 'HS-310', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0026', 'GT900-25-07195', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0027', 'TL420-25-15114', 'TEMPERATURA', 'Termolog Instruments', 'TL-420 Reefer', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00),
+    ('SNS-0028', 'GT900-25-23033', 'GPS', 'Geotrack Systems', 'GT-900 Satelital', TIMESTAMP '2025-12-01 00:00:00', 'ACTIVO', 80.00)
 ON CONFLICT (id_sensor) DO NOTHING;
 
 INSERT INTO contenedor_sensor (id_contenedor, id_sensor, fecha_desde)
 VALUES
-    ('TEST-HIST-CONT-01', 'TEST-HIST-SENS-011', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-01', 'TEST-HIST-SENS-012', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-02', 'TEST-HIST-SENS-021', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-02', 'TEST-HIST-SENS-022', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-03', 'TEST-HIST-SENS-031', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-03', 'TEST-HIST-SENS-032', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-04', 'TEST-HIST-SENS-041', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-04', 'TEST-HIST-SENS-042', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-05', 'TEST-HIST-SENS-051', TIMESTAMP '2025-12-01 00:00:00'),
-    ('TEST-HIST-CONT-05', 'TEST-HIST-SENS-052', TIMESTAMP '2025-12-01 00:00:00')
+    ('CNT-0001', 'SNS-0001', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0001', 'SNS-0002', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0002', 'SNS-0003', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0002', 'SNS-0004', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0003', 'SNS-0005', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0003', 'SNS-0006', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0004', 'SNS-0007', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0004', 'SNS-0008', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0005', 'SNS-0009', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0005', 'SNS-0010', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0006', 'SNS-0011', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0006', 'SNS-0012', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0007', 'SNS-0013', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0007', 'SNS-0014', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0008', 'SNS-0015', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0008', 'SNS-0016', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0009', 'SNS-0017', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0009', 'SNS-0018', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0010', 'SNS-0019', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0010', 'SNS-0020', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0017', 'SNS-0021', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0017', 'SNS-0022', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0018', 'SNS-0023', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0018', 'SNS-0024', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0019', 'SNS-0025', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0019', 'SNS-0026', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0020', 'SNS-0027', TIMESTAMP '2025-12-01 00:00:00'),
+    ('CNT-0020', 'SNS-0028', TIMESTAMP '2025-12-01 00:00:00')
 ON CONFLICT (id_contenedor, id_sensor, fecha_desde) DO NOTHING;
 
 DELETE FROM pago p USING factura f
 WHERE p.id_factura = f.id_factura AND p.fecha_emision_factura = f.fecha_emision
-  AND f.id_envio LIKE 'TEST-HIST-%';
-DELETE FROM movimiento_cuenta WHERE id_envio LIKE 'TEST-HIST-%';
-DELETE FROM factura_detalle WHERE id_envio LIKE 'TEST-HIST-%';
-DELETE FROM factura WHERE id_envio LIKE 'TEST-HIST-%';
-DELETE FROM tramo WHERE id_envio LIKE 'TEST-HIST-%';
-DELETE FROM envio_contenedor WHERE id_envio LIKE 'TEST-HIST-%';
-DELETE FROM envio WHERE id_envio LIKE 'TEST-HIST-%';
+  AND f.id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
+DELETE FROM movimiento_cuenta WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
+DELETE FROM factura_detalle WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
+DELETE FROM factura WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
+DELETE FROM tramo WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
+DELETE FROM envio_contenedor WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
+DELETE FROM envio WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
 
 INSERT INTO envio (id_envio, id_cliente, codigo_seguimiento, fecha_creacion,
                    fecha_despacho_planificada, fecha_despacho_real,
@@ -85,120 +157,259 @@ INSERT INTO envio (id_envio, id_cliente, codigo_seguimiento, fecha_creacion,
                    origen, origen_pais, destino, destino_pais, estado, prioridad,
                    peso, volumen, costo_total, fecha_ultima_actualizacion)
 VALUES
-    ('TEST-HIST-001', 9001, 'TEST-HTRACK-001', DATE '2026-01-05', TIMESTAMP '2026-01-07 00:00:00', TIMESTAMP '2026-01-07 00:00:00', TIMESTAMP '2026-01-27 00:00:00', TIMESTAMP '2026-01-27 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 10750.000, 44.000, 4063.50, TIMESTAMP '2026-01-27 00:00:00'),
-    ('TEST-HIST-002', 9001, 'TEST-HTRACK-002', DATE '2026-02-10', TIMESTAMP '2026-02-12 00:00:00', TIMESTAMP '2026-02-12 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-05 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 11500.000, 48.000, 4131.00, TIMESTAMP '2026-03-05 00:00:00'),
-    ('TEST-HIST-003', 9001, 'TEST-HTRACK-003', DATE '2026-03-02', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-13 00:00:00', TIMESTAMP '2026-03-17 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 12250.000, 40.000, 3334.50, TIMESTAMP '2026-03-17 00:00:00'),
-    ('TEST-HIST-004', 9001, 'TEST-HTRACK-004', DATE '2026-04-06', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-11 00:00:00', TIMESTAMP '2026-04-11 00:00:00', 'Buenos Aires', 'Argentina', 'Miami', 'Estados Unidos', 'ENTREGADO', 'URGENTE', 10000.000, 44.000, 5103.00, TIMESTAMP '2026-04-11 00:00:00'),
-    ('TEST-HIST-005', 9001, 'TEST-HTRACK-005', DATE '2026-06-01', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-23 00:00:00', TIMESTAMP '2026-06-23 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 10750.000, 48.000, 3996.00, TIMESTAMP '2026-06-23 00:00:00'),
-    ('TEST-HIST-006', 9001, 'TEST-HTRACK-006', DATE '2026-07-06', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-07-20 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 11500.000, 40.000, 3199.50, TIMESTAMP '2026-07-20 00:00:00'),
-    ('TEST-HIST-007', 9002, 'TEST-HTRACK-007', DATE '2026-01-12', TIMESTAMP '2026-01-14 00:00:00', TIMESTAMP '2026-01-14 00:00:00', TIMESTAMP '2026-02-05 00:00:00', TIMESTAMP '2026-02-10 00:00:00', 'Cordoba', 'Argentina', 'Lisboa', 'Portugal', 'ENTREGADO', 'NORMAL', 6250.000, 26.000, 4293.00, TIMESTAMP '2026-02-10 00:00:00'),
-    ('TEST-HIST-008', 9002, 'TEST-HTRACK-008', DATE '2026-04-13', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-05-07 00:00:00', TIMESTAMP '2026-05-11 00:00:00', 'Cordoba', 'Argentina', 'Lisboa', 'Portugal', 'ENTREGADO', 'NORMAL', 4000.000, 30.000, 4360.50, TIMESTAMP '2026-05-11 00:00:00'),
-    ('TEST-HIST-009', 9002, 'TEST-HTRACK-009', DATE '2026-07-13', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-08-06 00:00:00', TIMESTAMP '2026-08-12 00:00:00', 'Cordoba', 'Argentina', 'Lisboa', 'Portugal', 'ENTREGADO', 'ALTA', 4750.000, 22.000, 4428.00, TIMESTAMP '2026-08-12 00:00:00'),
-    ('TEST-HIST-010', 9002, 'TEST-HTRACK-010', DATE '2026-05-04', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-26 00:00:00', TIMESTAMP '2026-05-26 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 5500.000, 26.000, 3996.00, TIMESTAMP '2026-05-26 00:00:00'),
-    ('TEST-HIST-011', 9003, 'TEST-HTRACK-011', DATE '2026-02-02', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-28 00:00:00', TIMESTAMP '2026-03-02 00:00:00', 'Buenos Aires', 'Argentina', 'Paris', 'Francia', 'ENTREGADO', 'NORMAL', 3750.000, 17.000, 5069.25, TIMESTAMP '2026-03-02 00:00:00'),
-    ('TEST-HIST-012', 9003, 'TEST-HTRACK-012', DATE '2026-06-15', TIMESTAMP '2026-06-17 00:00:00', TIMESTAMP '2026-06-17 00:00:00', TIMESTAMP '2026-07-11 00:00:00', TIMESTAMP '2026-07-11 00:00:00', 'Buenos Aires', 'Argentina', 'Paris', 'Francia', 'ENTREGADO', 'NORMAL', 1500.000, 9.000, 5170.50, TIMESTAMP '2026-07-11 00:00:00'),
-    ('TEST-HIST-013', 9003, 'TEST-HTRACK-013', DATE '2026-08-03', TIMESTAMP '2026-08-05 00:00:00', TIMESTAMP '2026-08-05 00:00:00', TIMESTAMP '2026-08-08 00:00:00', TIMESTAMP '2026-08-08 00:00:00', 'Buenos Aires', 'Argentina', 'Miami', 'Estados Unidos', 'ENTREGADO', 'URGENTE', 2250.000, 13.000, 5035.50, TIMESTAMP '2026-08-08 00:00:00'),
-    ('TEST-HIST-014', 9004, 'TEST-HTRACK-014', DATE '2026-01-19', TIMESTAMP '2026-01-21 00:00:00', TIMESTAMP '2026-01-21 00:00:00', TIMESTAMP '2026-01-24 00:00:00', TIMESTAMP '2026-01-24 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 8000.000, 38.000, 864.00, TIMESTAMP '2026-01-24 00:00:00'),
-    ('TEST-HIST-015', 9004, 'TEST-HTRACK-015', DATE '2026-03-16', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-21 00:00:00', TIMESTAMP '2026-03-21 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 8750.000, 30.000, 729.00, TIMESTAMP '2026-03-21 00:00:00'),
-    ('TEST-HIST-016', 9004, 'TEST-HTRACK-016', DATE '2026-05-18', TIMESTAMP '2026-05-20 00:00:00', TIMESTAMP '2026-05-20 00:00:00', TIMESTAMP '2026-05-23 00:00:00', TIMESTAMP '2026-05-24 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 6500.000, 34.000, 762.75, TIMESTAMP '2026-05-24 00:00:00'),
-    ('TEST-HIST-017', 9004, 'TEST-HTRACK-017', DATE '2026-08-17', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-22 00:00:00', TIMESTAMP '2026-08-22 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 7250.000, 38.000, 796.50, TIMESTAMP '2026-08-22 00:00:00'),
-    ('TEST-HIST-018', 9004, 'TEST-HTRACK-018', DATE '2026-09-07', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-18 00:00:00', TIMESTAMP '2026-09-18 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'NORMAL', 8000.000, 30.000, 3334.50, TIMESTAMP '2026-09-18 00:00:00'),
-    ('TEST-HIST-019', 9003, 'TEST-HTRACK-019', DATE '2026-09-21', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-10-02 00:00:00', TIMESTAMP '2026-10-07 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 3750.000, 13.000, 3402.00, TIMESTAMP '2026-10-07 00:00:00'),
-    ('TEST-HIST-020', 9001, 'TEST-HTRACK-020', DATE '2026-09-14', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-10-06 00:00:00', TIMESTAMP '2026-10-06 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 10000.000, 48.000, 3996.00, TIMESTAMP '2026-10-06 00:00:00'),
-    ('TEST-HIST-021', 9002, 'TEST-HTRACK-021', DATE '2026-10-16', TIMESTAMP '2026-10-18 00:00:00', TIMESTAMP '2026-10-18 00:00:00', TIMESTAMP '2026-11-09 00:00:00', NULL, 'Cordoba', 'Argentina', 'Lisboa', 'Portugal', 'EN_TRANSITO', 'NORMAL', 4750.000, 22.000, 4225.50, TIMESTAMP '2026-11-04 12:00:00'),
-    ('TEST-HIST-022', 9001, 'TEST-HTRACK-022', DATE '2026-10-12', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-23 00:00:00', NULL, 'Rosario', 'Argentina', 'Santos', 'Brasil', 'DEMORADO', 'ALTA', 11500.000, 44.000, 3267.00, TIMESTAMP '2026-11-04 12:00:00'),
-    ('TEST-HIST-023', 9004, 'TEST-HTRACK-023', DATE '2026-11-01', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-06 00:00:00', NULL, 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'EN_TRANSITO', 'NORMAL', 8750.000, 38.000, 830.25, TIMESTAMP '2026-11-04 12:00:00'),
-    ('TEST-HIST-024', 9003, 'TEST-HTRACK-024', DATE '2026-05-25', TIMESTAMP '2026-05-27 00:00:00', NULL, TIMESTAMP '2026-05-30 00:00:00', NULL, 'Buenos Aires', 'Argentina', 'Miami', 'Estados Unidos', 'CANCELADO', 'NORMAL', 1500.000, 9.000, 5103.00, TIMESTAMP '2026-05-26 00:00:00');
+    ('ENV-2026-0001', 9001, 'CX481207318AR', DATE '2026-01-05', TIMESTAMP '2026-01-07 00:00:00', TIMESTAMP '2026-01-07 00:00:00', TIMESTAMP '2026-01-27 00:00:00', TIMESTAMP '2026-01-27 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 10750.000, 44.000, 4063.50, TIMESTAMP '2026-01-27 00:00:00'),
+    ('ENV-2026-0002', 9002, 'CX481214628AR', DATE '2026-01-12', TIMESTAMP '2026-01-14 00:00:00', TIMESTAMP '2026-01-14 00:00:00', TIMESTAMP '2026-02-05 00:00:00', TIMESTAMP '2026-02-10 00:00:00', 'Córdoba', 'Argentina', 'Lisboa', 'Portugal', 'ENTREGADO', 'NORMAL', 6250.000, 26.000, 4293.00, TIMESTAMP '2026-02-10 00:00:00'),
+    ('ENV-2026-0003', 9004, 'CX481221938AR', DATE '2026-01-19', TIMESTAMP '2026-01-21 00:00:00', TIMESTAMP '2026-01-21 00:00:00', TIMESTAMP '2026-01-24 00:00:00', TIMESTAMP '2026-01-24 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 8000.000, 38.000, 864.00, TIMESTAMP '2026-01-24 00:00:00'),
+    ('ENV-2026-0004', 9001, 'CX481229242AR', DATE '2026-01-26', TIMESTAMP '2026-01-28 00:00:00', TIMESTAMP '2026-01-28 00:00:00', TIMESTAMP '2026-02-17 00:00:00', TIMESTAMP '2026-02-17 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 11000.000, 46.000, 4110.75, TIMESTAMP '2026-02-17 00:00:00'),
+    ('ENV-2026-0005', 9003, 'CX481236552AR', DATE '2026-02-02', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-28 00:00:00', TIMESTAMP '2026-03-02 00:00:00', 'Buenos Aires', 'Argentina', 'París', 'Francia', 'ENTREGADO', 'NORMAL', 3750.000, 17.000, 5069.25, TIMESTAMP '2026-03-02 00:00:00'),
+    ('ENV-2026-0006', 9005, 'CX481243862AR', DATE '2026-02-02', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-28 00:00:00', TIMESTAMP '2026-02-28 00:00:00', 'Rosario', 'Argentina', 'Rotterdam', 'Países Bajos', 'ENTREGADO', 'NORMAL', 24000.000, 58.000, 3705.75, TIMESTAMP '2026-02-28 00:00:00'),
+    ('ENV-2026-0007', 9012, 'CX481251170AR', DATE '2026-02-09', TIMESTAMP '2026-02-11 00:00:00', TIMESTAMP '2026-02-11 00:00:00', TIMESTAMP '2026-03-06 00:00:00', TIMESTAMP '2026-03-06 00:00:00', 'Mendoza', 'Argentina', 'Nueva York', 'Estados Unidos', 'ENTREGADO', 'NORMAL', 16500.000, 44.000, 4178.25, TIMESTAMP '2026-03-06 00:00:00'),
+    ('ENV-2026-0008', 9001, 'CX481258487AR', DATE '2026-02-10', TIMESTAMP '2026-02-12 00:00:00', TIMESTAMP '2026-02-12 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-05 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 11500.000, 48.000, 4131.00, TIMESTAMP '2026-03-05 00:00:00'),
+    ('ENV-2026-0009', 9006, 'CX481265797AR', DATE '2026-02-16', TIMESTAMP '2026-02-18 00:00:00', TIMESTAMP '2026-02-18 00:00:00', TIMESTAMP '2026-02-21 00:00:00', TIMESTAMP '2026-02-21 00:00:00', 'Buenos Aires', 'Argentina', 'Miami', 'Estados Unidos', 'ENTREGADO', 'URGENTE', 1800.000, 8.000, 5325.75, TIMESTAMP '2026-02-21 00:00:00'),
+    ('ENV-2026-0010', 9002, 'CX481273100AR', DATE '2026-02-23', TIMESTAMP '2026-02-25 00:00:00', TIMESTAMP '2026-02-25 00:00:00', TIMESTAMP '2026-03-19 00:00:00', TIMESTAMP '2026-03-24 00:00:00', 'Córdoba', 'Argentina', 'Lisboa', 'Portugal', 'ENTREGADO', 'NORMAL', 5200.000, 24.000, 3908.25, TIMESTAMP '2026-03-24 00:00:00'),
+    ('ENV-2026-0011', 9001, 'CX481280410AR', DATE '2026-03-02', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-13 00:00:00', TIMESTAMP '2026-03-17 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 12250.000, 40.000, 3334.50, TIMESTAMP '2026-03-17 00:00:00'),
+    ('ENV-2026-0012', 9009, 'CX481287727AR', DATE '2026-03-02', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-06 00:00:00', TIMESTAMP '2026-03-06 00:00:00', 'Buenos Aires', 'Argentina', 'Montevideo', 'Uruguay', 'ENTREGADO', 'NORMAL', 24000.000, 52.000, 931.50, TIMESTAMP '2026-03-06 00:00:00'),
+    ('ENV-2026-0013', 9007, 'CX481295034AR', DATE '2026-03-09', TIMESTAMP '2026-03-11 00:00:00', TIMESTAMP '2026-03-11 00:00:00', TIMESTAMP '2026-04-06 00:00:00', TIMESTAMP '2026-04-06 00:00:00', 'Bahía Blanca', 'Argentina', 'Hamburgo', 'Alemania', 'ENTREGADO', 'NORMAL', 19500.000, 52.000, 4178.25, TIMESTAMP '2026-04-06 00:00:00'),
+    ('ENV-2026-0014', 9004, 'CX481302340AR', DATE '2026-03-16', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-21 00:00:00', TIMESTAMP '2026-03-21 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 8750.000, 30.000, 729.00, TIMESTAMP '2026-03-21 00:00:00'),
+    ('ENV-2026-0015', 9014, 'CX481309657AR', DATE '2026-03-16', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-21 00:00:00', TIMESTAMP '2026-03-21 00:00:00', 'Rosario', 'Argentina', 'Lima', 'Perú', 'ENTREGADO', 'URGENTE', 1300.000, 6.000, 5325.75, TIMESTAMP '2026-03-21 00:00:00'),
+    ('ENV-2026-0016', 9005, 'CX481316967AR', DATE '2026-03-23', TIMESTAMP '2026-03-25 00:00:00', TIMESTAMP '2026-03-25 00:00:00', TIMESTAMP '2026-04-03 00:00:00', TIMESTAMP '2026-04-06 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 22000.000, 56.000, 3908.25, TIMESTAMP '2026-04-06 00:00:00'),
+    ('ENV-2026-0017', 9001, 'CX481324274AR', DATE '2026-04-06', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-11 00:00:00', TIMESTAMP '2026-04-11 00:00:00', 'Buenos Aires', 'Argentina', 'Miami', 'Estados Unidos', 'ENTREGADO', 'URGENTE', 10000.000, 44.000, 5103.00, TIMESTAMP '2026-04-11 00:00:00'),
+    ('ENV-2026-0018', 9008, 'CX481331584AR', DATE '2026-04-06', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-05-03 00:00:00', TIMESTAMP '2026-05-03 00:00:00', 'Tucumán', 'Argentina', 'Rotterdam', 'Países Bajos', 'ENTREGADO', 'NORMAL', 18000.000, 50.000, 3975.75, TIMESTAMP '2026-05-03 00:00:00'),
+    ('ENV-2026-0019', 9002, 'CX481338891AR', DATE '2026-04-13', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-05-07 00:00:00', TIMESTAMP '2026-05-11 00:00:00', 'Córdoba', 'Argentina', 'Lisboa', 'Portugal', 'ENTREGADO', 'NORMAL', 4000.000, 30.000, 4360.50, TIMESTAMP '2026-05-11 00:00:00'),
+    ('ENV-2026-0020', 9010, 'CX481346204AR', DATE '2026-04-13', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-18 00:00:00', TIMESTAMP '2026-04-18 00:00:00', 'Rosario', 'Argentina', 'Asunción', 'Paraguay', 'ENTREGADO', 'NORMAL', 15500.000, 38.000, 1188.00, TIMESTAMP '2026-04-18 00:00:00'),
+    ('ENV-2026-0021', 9006, 'CX481353514AR', DATE '2026-04-20', TIMESTAMP '2026-04-22 00:00:00', TIMESTAMP '2026-04-22 00:00:00', TIMESTAMP '2026-04-25 00:00:00', TIMESTAMP '2026-04-25 00:00:00', 'Buenos Aires', 'Argentina', 'Ciudad de México', 'México', 'ENTREGADO', 'URGENTE', 1500.000, 7.000, 4988.25, TIMESTAMP '2026-04-25 00:00:00'),
+    ('ENV-2026-0022', 9002, 'CX481360824AR', DATE '2026-05-04', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-26 00:00:00', TIMESTAMP '2026-05-26 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 5500.000, 26.000, 3996.00, TIMESTAMP '2026-05-26 00:00:00'),
+    ('ENV-2026-0023', 9011, 'CX481368139AR', DATE '2026-05-04', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-09 00:00:00', TIMESTAMP '2026-05-09 00:00:00', 'Córdoba', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 21000.000, 40.000, 1026.00, TIMESTAMP '2026-05-09 00:00:00'),
+    ('ENV-2026-0024', 9003, 'CX481375449AR', DATE '2026-05-11', TIMESTAMP '2026-05-13 00:00:00', TIMESTAMP '2026-05-13 00:00:00', TIMESTAMP '2026-06-06 00:00:00', TIMESTAMP '2026-06-07 00:00:00', 'Buenos Aires', 'Argentina', 'París', 'Francia', 'ENTREGADO', 'NORMAL', 3200.000, 15.000, 4839.75, TIMESTAMP '2026-06-07 00:00:00'),
+    ('ENV-2026-0025', 9004, 'CX481382759AR', DATE '2026-05-18', TIMESTAMP '2026-05-20 00:00:00', TIMESTAMP '2026-05-20 00:00:00', TIMESTAMP '2026-05-23 00:00:00', TIMESTAMP '2026-05-24 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 6500.000, 34.000, 762.75, TIMESTAMP '2026-05-24 00:00:00'),
+    ('ENV-2026-0026', 9003, 'CX481390066AR', DATE '2026-05-25', TIMESTAMP '2026-05-27 00:00:00', NULL, TIMESTAMP '2026-05-30 00:00:00', NULL, 'Buenos Aires', 'Argentina', 'Miami', 'Estados Unidos', 'CANCELADO', 'NORMAL', 1500.000, 9.000, 5103.00, TIMESTAMP '2026-05-26 00:00:00'),
+    ('ENV-2026-0027', 9001, 'CX481397373AR', DATE '2026-06-01', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-23 00:00:00', TIMESTAMP '2026-06-23 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 10750.000, 48.000, 3996.00, TIMESTAMP '2026-06-23 00:00:00'),
+    ('ENV-2026-0028', 9004, 'CX481404689AR', DATE '2026-06-01', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-06 00:00:00', TIMESTAMP '2026-06-06 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 7800.000, 36.000, 823.50, TIMESTAMP '2026-06-06 00:00:00'),
+    ('ENV-2026-0029', 9013, 'CX481411999AR', DATE '2026-06-08', TIMESTAMP '2026-06-10 00:00:00', TIMESTAMP '2026-06-10 00:00:00', TIMESTAMP '2026-06-11 00:00:00', TIMESTAMP '2026-06-11 00:00:00', 'Posadas', 'Argentina', 'Asunción', 'Paraguay', 'ENTREGADO', 'NORMAL', 18000.000, 45.000, 553.50, TIMESTAMP '2026-06-11 00:00:00'),
+    ('ENV-2026-0030', 9003, 'CX481419309AR', DATE '2026-06-15', TIMESTAMP '2026-06-17 00:00:00', TIMESTAMP '2026-06-17 00:00:00', TIMESTAMP '2026-07-11 00:00:00', TIMESTAMP '2026-07-11 00:00:00', 'Buenos Aires', 'Argentina', 'París', 'Francia', 'ENTREGADO', 'NORMAL', 1500.000, 9.000, 5170.50, TIMESTAMP '2026-07-11 00:00:00'),
+    ('ENV-2026-0031', 9001, 'CX481426619AR', DATE '2026-06-22', TIMESTAMP '2026-06-24 00:00:00', TIMESTAMP '2026-06-24 00:00:00', TIMESTAMP '2026-07-03 00:00:00', TIMESTAMP '2026-07-07 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 11800.000, 42.000, 3840.75, TIMESTAMP '2026-07-07 00:00:00'),
+    ('ENV-2026-0032', 9001, 'CX481433929AR', DATE '2026-07-06', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-07-20 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 11500.000, 40.000, 3199.50, TIMESTAMP '2026-07-20 00:00:00'),
+    ('ENV-2026-0033', 9004, 'CX481441236AR', DATE '2026-07-06', TIMESTAMP '2026-07-08 00:00:00', NULL, TIMESTAMP '2026-07-11 00:00:00', NULL, 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'CANCELADO', 'NORMAL', 6900.000, 32.000, 783.00, TIMESTAMP '2026-07-07 00:00:00'),
+    ('ENV-2026-0034', 9005, 'CX481448543AR', DATE '2026-07-06', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-08-14 00:00:00', TIMESTAMP '2026-08-16 00:00:00', 'Rosario', 'Argentina', 'Shanghái', 'China', 'ENTREGADO', 'NORMAL', 26000.000, 60.000, 6183.00, TIMESTAMP '2026-08-16 00:00:00'),
+    ('ENV-2026-0035', 9002, 'CX481455853AR', DATE '2026-07-13', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-08-06 00:00:00', TIMESTAMP '2026-08-12 00:00:00', 'Córdoba', 'Argentina', 'Lisboa', 'Portugal', 'ENTREGADO', 'ALTA', 4750.000, 22.000, 4428.00, TIMESTAMP '2026-08-12 00:00:00'),
+    ('ENV-2026-0036', 9012, 'CX481463165AR', DATE '2026-07-13', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-08-07 00:00:00', TIMESTAMP '2026-08-09 00:00:00', 'Mendoza', 'Argentina', 'Nueva York', 'Estados Unidos', 'ENTREGADO', 'NORMAL', 17200.000, 46.000, 3840.75, TIMESTAMP '2026-08-09 00:00:00'),
+    ('ENV-2026-0037', 9002, 'CX481470475AR', DATE '2026-07-27', TIMESTAMP '2026-07-29 00:00:00', TIMESTAMP '2026-07-29 00:00:00', TIMESTAMP '2026-08-18 00:00:00', TIMESTAMP '2026-08-18 00:00:00', 'Córdoba', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 4600.000, 20.000, 4178.25, TIMESTAMP '2026-08-18 00:00:00'),
+    ('ENV-2026-0038', 9003, 'CX481477788AR', DATE '2026-08-03', TIMESTAMP '2026-08-05 00:00:00', TIMESTAMP '2026-08-05 00:00:00', TIMESTAMP '2026-08-08 00:00:00', TIMESTAMP '2026-08-08 00:00:00', 'Buenos Aires', 'Argentina', 'Miami', 'Estados Unidos', 'ENTREGADO', 'URGENTE', 2250.000, 13.000, 5035.50, TIMESTAMP '2026-08-08 00:00:00'),
+    ('ENV-2026-0039', 9007, 'CX481485095AR', DATE '2026-08-10', TIMESTAMP '2026-08-12 00:00:00', TIMESTAMP '2026-08-12 00:00:00', TIMESTAMP '2026-08-22 00:00:00', TIMESTAMP '2026-08-25 00:00:00', 'Bahía Blanca', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 14000.000, 40.000, 3942.00, TIMESTAMP '2026-08-25 00:00:00'),
+    ('ENV-2026-0040', 9004, 'CX481492405AR', DATE '2026-08-17', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-22 00:00:00', TIMESTAMP '2026-08-22 00:00:00', 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 7250.000, 38.000, 796.50, TIMESTAMP '2026-08-22 00:00:00'),
+    ('ENV-2026-0041', 9009, 'CX481499718AR', DATE '2026-08-17', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-21 00:00:00', TIMESTAMP '2026-08-21 00:00:00', 'Buenos Aires', 'Argentina', 'Montevideo', 'Uruguay', 'ENTREGADO', 'NORMAL', 23500.000, 50.000, 951.75, TIMESTAMP '2026-08-21 00:00:00'),
+    ('ENV-2026-0042', 9006, 'CX481507025AR', DATE '2026-08-24', TIMESTAMP '2026-08-26 00:00:00', TIMESTAMP '2026-08-26 00:00:00', TIMESTAMP '2026-08-29 00:00:00', TIMESTAMP '2026-08-29 00:00:00', 'Buenos Aires', 'Argentina', 'Miami', 'Estados Unidos', 'ENTREGADO', 'URGENTE', 2100.000, 9.000, 5258.25, TIMESTAMP '2026-08-29 00:00:00'),
+    ('ENV-2026-0043', 9008, 'CX481514335AR', DATE '2026-08-31', TIMESTAMP '2026-09-02 00:00:00', TIMESTAMP '2026-09-02 00:00:00', TIMESTAMP '2026-09-27 00:00:00', TIMESTAMP '2026-09-28 00:00:00', 'Tucumán', 'Argentina', 'Rotterdam', 'Países Bajos', 'ENTREGADO', 'NORMAL', 17500.000, 48.000, 3840.75, TIMESTAMP '2026-09-28 00:00:00'),
+    ('ENV-2026-0044', 9004, 'CX481521645AR', DATE '2026-09-07', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-18 00:00:00', TIMESTAMP '2026-09-18 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'NORMAL', 8000.000, 30.000, 3334.50, TIMESTAMP '2026-09-18 00:00:00'),
+    ('ENV-2026-0045', 9002, 'CX481528958AR', DATE '2026-09-07', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-10-01 00:00:00', TIMESTAMP '2026-10-07 00:00:00', 'Córdoba', 'Argentina', 'Lisboa', 'Portugal', 'ENTREGADO', 'ALTA', 4900.000, 22.000, 4043.25, TIMESTAMP '2026-10-07 00:00:00'),
+    ('ENV-2026-0046', 9001, 'CX481536265AR', DATE '2026-09-14', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-10-06 00:00:00', TIMESTAMP '2026-10-06 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 10000.000, 48.000, 3996.00, TIMESTAMP '2026-10-06 00:00:00'),
+    ('ENV-2026-0047', 9010, 'CX481543575AR', DATE '2026-09-14', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-19 00:00:00', TIMESTAMP '2026-09-20 00:00:00', 'Rosario', 'Argentina', 'Asunción', 'Paraguay', 'ENTREGADO', 'NORMAL', 14800.000, 36.000, 1208.25, TIMESTAMP '2026-09-20 00:00:00'),
+    ('ENV-2026-0048', 9003, 'CX481550885AR', DATE '2026-09-21', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-10-02 00:00:00', TIMESTAMP '2026-10-07 00:00:00', 'Rosario', 'Argentina', 'Santos', 'Brasil', 'ENTREGADO', 'ALTA', 3750.000, 13.000, 3402.00, TIMESTAMP '2026-10-07 00:00:00'),
+    ('ENV-2026-0049', 9014, 'CX481558190AR', DATE '2026-09-21', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-26 00:00:00', TIMESTAMP '2026-09-26 00:00:00', 'Rosario', 'Argentina', 'Lima', 'Perú', 'ENTREGADO', 'URGENTE', 1100.000, 5.000, 5055.75, TIMESTAMP '2026-09-26 00:00:00'),
+    ('ENV-2026-0050', 9001, 'CX481565505AR', DATE '2026-09-28', TIMESTAMP '2026-09-30 00:00:00', TIMESTAMP '2026-09-30 00:00:00', TIMESTAMP '2026-10-20 00:00:00', TIMESTAMP '2026-10-22 00:00:00', 'Buenos Aires', 'Argentina', 'Madrid', 'España', 'ENTREGADO', 'NORMAL', 10400.000, 44.000, 3942.00, TIMESTAMP '2026-10-22 00:00:00'),
+    ('ENV-2026-0051', 9005, 'CX481572815AR', DATE '2026-10-05', TIMESTAMP '2026-10-07 00:00:00', TIMESTAMP '2026-10-07 00:00:00', TIMESTAMP '2026-10-31 00:00:00', TIMESTAMP '2026-10-31 00:00:00', 'Rosario', 'Argentina', 'Rotterdam', 'Países Bajos', 'ENTREGADO', 'NORMAL', 23500.000, 58.000, 3908.25, TIMESTAMP '2026-10-31 00:00:00'),
+    ('ENV-2026-0052', 9011, 'CX481580122AR', DATE '2026-10-05', TIMESTAMP '2026-10-07 00:00:00', TIMESTAMP '2026-10-07 00:00:00', TIMESTAMP '2026-10-10 00:00:00', TIMESTAMP '2026-10-10 00:00:00', 'Córdoba', 'Argentina', 'Santiago', 'Chile', 'ENTREGADO', 'NORMAL', 20500.000, 40.000, 1039.50, TIMESTAMP '2026-10-10 00:00:00'),
+    ('ENV-2026-0053', 9001, 'CX481587430AR', DATE '2026-10-12', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-23 00:00:00', NULL, 'Rosario', 'Argentina', 'Santos', 'Brasil', 'DEMORADO', 'ALTA', 11500.000, 44.000, 3267.00, TIMESTAMP '2026-11-04 12:00:00'),
+    ('ENV-2026-0054', 9006, 'CX481594740AR', DATE '2026-10-12', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-17 00:00:00', 'Buenos Aires', 'Argentina', 'Ciudad de México', 'México', 'ENTREGADO', 'URGENTE', 1600.000, 7.000, 5055.75, TIMESTAMP '2026-10-17 00:00:00'),
+    ('ENV-2026-0055', 9012, 'CX481602052AR', DATE '2026-10-15', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-11-09 00:00:00', NULL, 'Mendoza', 'Argentina', 'Nueva York', 'Estados Unidos', 'EN_TRANSITO', 'NORMAL', 16900.000, 45.000, 3975.75, TIMESTAMP '2026-11-04 12:00:00'),
+    ('ENV-2026-0056', 9002, 'CX481609360AR', DATE '2026-10-16', TIMESTAMP '2026-10-18 00:00:00', TIMESTAMP '2026-10-18 00:00:00', TIMESTAMP '2026-11-09 00:00:00', NULL, 'Córdoba', 'Argentina', 'Lisboa', 'Portugal', 'EN_TRANSITO', 'NORMAL', 4750.000, 22.000, 4225.50, TIMESTAMP '2026-11-04 12:00:00'),
+    ('ENV-2026-0057', 9005, 'CX481616670AR', DATE '2026-10-19', TIMESTAMP '2026-10-21 00:00:00', TIMESTAMP '2026-10-21 00:00:00', TIMESTAMP '2026-10-30 00:00:00', NULL, 'Rosario', 'Argentina', 'Santos', 'Brasil', 'DEMORADO', 'ALTA', 21000.000, 54.000, 3942.00, TIMESTAMP '2026-11-04 12:00:00'),
+    ('ENV-2026-0058', 9008, 'CX481623980AR', DATE '2026-10-20', TIMESTAMP '2026-10-22 00:00:00', TIMESTAMP '2026-10-22 00:00:00', TIMESTAMP '2026-11-16 00:00:00', NULL, 'Tucumán', 'Argentina', 'Rotterdam', 'Países Bajos', 'EN_TRANSITO', 'NORMAL', 18200.000, 50.000, 3705.75, TIMESTAMP '2026-11-04 12:00:00'),
+    ('ENV-2026-0059', 9007, 'CX481631297AR', DATE '2026-10-22', TIMESTAMP '2026-10-24 00:00:00', TIMESTAMP '2026-10-24 00:00:00', TIMESTAMP '2026-11-19 00:00:00', NULL, 'Bahía Blanca', 'Argentina', 'Hamburgo', 'Alemania', 'EN_TRANSITO', 'NORMAL', 20000.000, 52.000, 3840.75, TIMESTAMP '2026-11-04 12:00:00'),
+    ('ENV-2026-0060', 9013, 'CX481638600AR', DATE '2026-10-26', TIMESTAMP '2026-10-28 00:00:00', TIMESTAMP '2026-10-28 00:00:00', TIMESTAMP '2026-10-29 00:00:00', TIMESTAMP '2026-10-29 00:00:00', 'Posadas', 'Argentina', 'Asunción', 'Paraguay', 'ENTREGADO', 'NORMAL', 17600.000, 44.000, 573.75, TIMESTAMP '2026-10-29 00:00:00'),
+    ('ENV-2026-0061', 9004, 'CX481645910AR', DATE '2026-11-01', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-06 00:00:00', NULL, 'Mendoza', 'Argentina', 'Santiago', 'Chile', 'EN_TRANSITO', 'NORMAL', 8750.000, 38.000, 830.25, TIMESTAMP '2026-11-04 12:00:00');
 
 INSERT INTO envio_contenedor (id_envio, id_contenedor, fecha_asignacion, fecha_desasignacion)
 VALUES
-    ('TEST-HIST-001', 'TEST-HIST-CONT-01', TIMESTAMP '2026-01-05 00:00:00', TIMESTAMP '2026-01-27 00:00:00'),
-    ('TEST-HIST-002', 'TEST-HIST-CONT-04', TIMESTAMP '2026-02-10 00:00:00', TIMESTAMP '2026-03-05 00:00:00'),
-    ('TEST-HIST-003', 'TEST-HIST-CONT-03', TIMESTAMP '2026-03-02 00:00:00', TIMESTAMP '2026-03-17 00:00:00'),
-    ('TEST-HIST-004', 'TEST-HIST-CONT-02', TIMESTAMP '2026-04-06 00:00:00', TIMESTAMP '2026-04-11 00:00:00'),
-    ('TEST-HIST-005', 'TEST-HIST-CONT-02', TIMESTAMP '2026-06-01 00:00:00', TIMESTAMP '2026-06-23 00:00:00'),
-    ('TEST-HIST-006', 'TEST-HIST-CONT-03', TIMESTAMP '2026-07-06 00:00:00', TIMESTAMP '2026-07-20 00:00:00'),
-    ('TEST-HIST-007', 'TEST-HIST-CONT-02', TIMESTAMP '2026-01-12 00:00:00', TIMESTAMP '2026-02-10 00:00:00'),
-    ('TEST-HIST-008', 'TEST-HIST-CONT-05', TIMESTAMP '2026-04-13 00:00:00', TIMESTAMP '2026-05-11 00:00:00'),
-    ('TEST-HIST-009', 'TEST-HIST-CONT-02', TIMESTAMP '2026-07-13 00:00:00', TIMESTAMP '2026-08-12 00:00:00'),
-    ('TEST-HIST-010', 'TEST-HIST-CONT-04', TIMESTAMP '2026-05-04 00:00:00', TIMESTAMP '2026-05-26 00:00:00'),
-    ('TEST-HIST-011', 'TEST-HIST-CONT-05', TIMESTAMP '2026-02-02 00:00:00', TIMESTAMP '2026-03-02 00:00:00'),
-    ('TEST-HIST-012', 'TEST-HIST-CONT-04', TIMESTAMP '2026-06-15 00:00:00', TIMESTAMP '2026-07-11 00:00:00'),
-    ('TEST-HIST-013', 'TEST-HIST-CONT-04', TIMESTAMP '2026-08-03 00:00:00', TIMESTAMP '2026-08-08 00:00:00'),
-    ('TEST-HIST-014', 'TEST-HIST-CONT-03', TIMESTAMP '2026-01-19 00:00:00', TIMESTAMP '2026-01-24 00:00:00'),
-    ('TEST-HIST-015', 'TEST-HIST-CONT-01', TIMESTAMP '2026-03-16 00:00:00', TIMESTAMP '2026-03-21 00:00:00'),
-    ('TEST-HIST-016', 'TEST-HIST-CONT-02', TIMESTAMP '2026-05-18 00:00:00', TIMESTAMP '2026-05-24 00:00:00'),
-    ('TEST-HIST-017', 'TEST-HIST-CONT-04', TIMESTAMP '2026-08-17 00:00:00', TIMESTAMP '2026-08-22 00:00:00'),
-    ('TEST-HIST-018', 'TEST-HIST-CONT-02', TIMESTAMP '2026-09-07 00:00:00', TIMESTAMP '2026-09-18 00:00:00'),
-    ('TEST-HIST-019', 'TEST-HIST-CONT-01', TIMESTAMP '2026-09-21 00:00:00', TIMESTAMP '2026-10-07 00:00:00'),
-    ('TEST-HIST-020', 'TEST-HIST-CONT-04', TIMESTAMP '2026-09-14 00:00:00', TIMESTAMP '2026-10-06 00:00:00'),
-    ('TEST-HIST-021', 'TEST-HIST-CONT-02', TIMESTAMP '2026-10-16 00:00:00', NULL),
-    ('TEST-HIST-022', 'TEST-HIST-CONT-05', TIMESTAMP '2026-10-12 00:00:00', NULL),
-    ('TEST-HIST-023', 'TEST-HIST-CONT-04', TIMESTAMP '2026-11-01 00:00:00', NULL),
-    ('TEST-HIST-024', 'TEST-HIST-CONT-02', TIMESTAMP '2026-05-25 00:00:00', TIMESTAMP '2026-05-26 00:00:00');
+    ('ENV-2026-0001', 'CNT-0001', TIMESTAMP '2026-01-05 00:00:00', TIMESTAMP '2026-01-27 00:00:00'),
+    ('ENV-2026-0002', 'CNT-0002', TIMESTAMP '2026-01-12 00:00:00', TIMESTAMP '2026-02-10 00:00:00'),
+    ('ENV-2026-0003', 'CNT-0003', TIMESTAMP '2026-01-19 00:00:00', TIMESTAMP '2026-01-24 00:00:00'),
+    ('ENV-2026-0004', 'CNT-0006', TIMESTAMP '2026-01-26 00:00:00', TIMESTAMP '2026-02-17 00:00:00'),
+    ('ENV-2026-0005', 'CNT-0005', TIMESTAMP '2026-02-02 00:00:00', TIMESTAMP '2026-03-02 00:00:00'),
+    ('ENV-2026-0006', 'CNT-0007', TIMESTAMP '2026-02-02 00:00:00', TIMESTAMP '2026-02-28 00:00:00'),
+    ('ENV-2026-0007', 'CNT-0009', TIMESTAMP '2026-02-09 00:00:00', TIMESTAMP '2026-03-06 00:00:00'),
+    ('ENV-2026-0008', 'CNT-0004', TIMESTAMP '2026-02-10 00:00:00', TIMESTAMP '2026-03-05 00:00:00'),
+    ('ENV-2026-0009', 'CNT-0008', TIMESTAMP '2026-02-16 00:00:00', TIMESTAMP '2026-02-21 00:00:00'),
+    ('ENV-2026-0010', 'CNT-0017', TIMESTAMP '2026-02-23 00:00:00', TIMESTAMP '2026-03-24 00:00:00'),
+    ('ENV-2026-0011', 'CNT-0003', TIMESTAMP '2026-03-02 00:00:00', TIMESTAMP '2026-03-17 00:00:00'),
+    ('ENV-2026-0012', 'CNT-0007', TIMESTAMP '2026-03-02 00:00:00', TIMESTAMP '2026-03-06 00:00:00'),
+    ('ENV-2026-0013', 'CNT-0006', TIMESTAMP '2026-03-09 00:00:00', TIMESTAMP '2026-04-06 00:00:00'),
+    ('ENV-2026-0014', 'CNT-0001', TIMESTAMP '2026-03-16 00:00:00', TIMESTAMP '2026-03-21 00:00:00'),
+    ('ENV-2026-0015', 'CNT-0007', TIMESTAMP '2026-03-16 00:00:00', TIMESTAMP '2026-03-21 00:00:00'),
+    ('ENV-2026-0016', 'CNT-0007', TIMESTAMP '2026-03-23 00:00:00', TIMESTAMP '2026-04-06 00:00:00'),
+    ('ENV-2026-0017', 'CNT-0002', TIMESTAMP '2026-04-06 00:00:00', TIMESTAMP '2026-04-11 00:00:00'),
+    ('ENV-2026-0018', 'CNT-0006', TIMESTAMP '2026-04-06 00:00:00', TIMESTAMP '2026-05-03 00:00:00'),
+    ('ENV-2026-0019', 'CNT-0005', TIMESTAMP '2026-04-13 00:00:00', TIMESTAMP '2026-05-11 00:00:00'),
+    ('ENV-2026-0020', 'CNT-0008', TIMESTAMP '2026-04-13 00:00:00', TIMESTAMP '2026-04-18 00:00:00'),
+    ('ENV-2026-0021', 'CNT-0008', TIMESTAMP '2026-04-20 00:00:00', TIMESTAMP '2026-04-25 00:00:00'),
+    ('ENV-2026-0022', 'CNT-0004', TIMESTAMP '2026-05-04 00:00:00', TIMESTAMP '2026-05-26 00:00:00'),
+    ('ENV-2026-0023', 'CNT-0007', TIMESTAMP '2026-05-04 00:00:00', TIMESTAMP '2026-05-09 00:00:00'),
+    ('ENV-2026-0024', 'CNT-0007', TIMESTAMP '2026-05-11 00:00:00', TIMESTAMP '2026-06-07 00:00:00'),
+    ('ENV-2026-0025', 'CNT-0002', TIMESTAMP '2026-05-18 00:00:00', TIMESTAMP '2026-05-24 00:00:00'),
+    ('ENV-2026-0026', 'CNT-0002', TIMESTAMP '2026-05-25 00:00:00', TIMESTAMP '2026-05-26 00:00:00'),
+    ('ENV-2026-0027', 'CNT-0002', TIMESTAMP '2026-06-01 00:00:00', TIMESTAMP '2026-06-23 00:00:00'),
+    ('ENV-2026-0028', 'CNT-0006', TIMESTAMP '2026-06-01 00:00:00', TIMESTAMP '2026-06-06 00:00:00'),
+    ('ENV-2026-0029', 'CNT-0007', TIMESTAMP '2026-06-08 00:00:00', TIMESTAMP '2026-06-11 00:00:00'),
+    ('ENV-2026-0030', 'CNT-0004', TIMESTAMP '2026-06-15 00:00:00', TIMESTAMP '2026-07-11 00:00:00'),
+    ('ENV-2026-0031', 'CNT-0006', TIMESTAMP '2026-06-22 00:00:00', TIMESTAMP '2026-07-07 00:00:00'),
+    ('ENV-2026-0032', 'CNT-0003', TIMESTAMP '2026-07-06 00:00:00', TIMESTAMP '2026-07-20 00:00:00'),
+    ('ENV-2026-0033', 'CNT-0008', TIMESTAMP '2026-07-06 00:00:00', TIMESTAMP '2026-07-07 00:00:00'),
+    ('ENV-2026-0034', 'CNT-0007', TIMESTAMP '2026-07-06 00:00:00', TIMESTAMP '2026-08-16 00:00:00'),
+    ('ENV-2026-0035', 'CNT-0002', TIMESTAMP '2026-07-13 00:00:00', TIMESTAMP '2026-08-12 00:00:00'),
+    ('ENV-2026-0036', 'CNT-0009', TIMESTAMP '2026-07-13 00:00:00', TIMESTAMP '2026-08-09 00:00:00'),
+    ('ENV-2026-0037', 'CNT-0017', TIMESTAMP '2026-07-27 00:00:00', TIMESTAMP '2026-08-18 00:00:00'),
+    ('ENV-2026-0038', 'CNT-0004', TIMESTAMP '2026-08-03 00:00:00', TIMESTAMP '2026-08-08 00:00:00'),
+    ('ENV-2026-0039', 'CNT-0006', TIMESTAMP '2026-08-10 00:00:00', TIMESTAMP '2026-08-25 00:00:00'),
+    ('ENV-2026-0040', 'CNT-0004', TIMESTAMP '2026-08-17 00:00:00', TIMESTAMP '2026-08-22 00:00:00'),
+    ('ENV-2026-0041', 'CNT-0007', TIMESTAMP '2026-08-17 00:00:00', TIMESTAMP '2026-08-21 00:00:00'),
+    ('ENV-2026-0042', 'CNT-0008', TIMESTAMP '2026-08-24 00:00:00', TIMESTAMP '2026-08-29 00:00:00'),
+    ('ENV-2026-0043', 'CNT-0006', TIMESTAMP '2026-08-31 00:00:00', TIMESTAMP '2026-09-28 00:00:00'),
+    ('ENV-2026-0044', 'CNT-0002', TIMESTAMP '2026-09-07 00:00:00', TIMESTAMP '2026-09-18 00:00:00'),
+    ('ENV-2026-0045', 'CNT-0007', TIMESTAMP '2026-09-07 00:00:00', TIMESTAMP '2026-10-07 00:00:00'),
+    ('ENV-2026-0046', 'CNT-0004', TIMESTAMP '2026-09-14 00:00:00', TIMESTAMP '2026-10-06 00:00:00'),
+    ('ENV-2026-0047', 'CNT-0008', TIMESTAMP '2026-09-14 00:00:00', TIMESTAMP '2026-09-20 00:00:00'),
+    ('ENV-2026-0048', 'CNT-0001', TIMESTAMP '2026-09-21 00:00:00', TIMESTAMP '2026-10-07 00:00:00'),
+    ('ENV-2026-0049', 'CNT-0009', TIMESTAMP '2026-09-21 00:00:00', TIMESTAMP '2026-09-26 00:00:00'),
+    ('ENV-2026-0050', 'CNT-0006', TIMESTAMP '2026-09-28 00:00:00', TIMESTAMP '2026-10-22 00:00:00'),
+    ('ENV-2026-0051', 'CNT-0009', TIMESTAMP '2026-10-05 00:00:00', TIMESTAMP '2026-10-31 00:00:00'),
+    ('ENV-2026-0052', 'CNT-0017', TIMESTAMP '2026-10-05 00:00:00', TIMESTAMP '2026-10-10 00:00:00'),
+    ('ENV-2026-0053', 'CNT-0005', TIMESTAMP '2026-10-12 00:00:00', NULL),
+    ('ENV-2026-0054', 'CNT-0008', TIMESTAMP '2026-10-12 00:00:00', TIMESTAMP '2026-10-17 00:00:00'),
+    ('ENV-2026-0055', 'CNT-0007', TIMESTAMP '2026-10-15 00:00:00', NULL),
+    ('ENV-2026-0056', 'CNT-0002', TIMESTAMP '2026-10-16 00:00:00', NULL),
+    ('ENV-2026-0057', 'CNT-0017', TIMESTAMP '2026-10-19 00:00:00', NULL),
+    ('ENV-2026-0058', 'CNT-0008', TIMESTAMP '2026-10-20 00:00:00', NULL),
+    ('ENV-2026-0059', 'CNT-0006', TIMESTAMP '2026-10-22 00:00:00', NULL),
+    ('ENV-2026-0060', 'CNT-0019', TIMESTAMP '2026-10-26 00:00:00', TIMESTAMP '2026-10-29 00:00:00'),
+    ('ENV-2026-0061', 'CNT-0004', TIMESTAMP '2026-11-01 00:00:00', NULL);
 
-INSERT INTO tramo (id_tramo, id_envio, orden, medio_transporte,
+INSERT INTO tramo (id_tramo, id_envio, orden, medio_transporte, origen, destino, origen_pais, destino_pais,
                    fecha_salida_planificada, fecha_salida_real,
                    fecha_llegada_estimada, fecha_llegada_real,
                    estado, costo, id_operador_logistico, id_proveedor,
                    costo_operador, costo_proveedor)
 VALUES
-    ('TEST-HIST-001-T1', 'TEST-HIST-001', 1, 'CAMION', TIMESTAMP '2026-01-07 00:00:00', TIMESTAMP '2026-01-07 00:00:00', TIMESTAMP '2026-01-08 00:00:00', TIMESTAMP '2026-01-08 00:00:00', 'COMPLETADO', 405.00, 9102, 9101, 243.00, 162.00),
-    ('TEST-HIST-001-T2', 'TEST-HIST-001', 2, 'BARCO', TIMESTAMP '2026-01-09 00:00:00', TIMESTAMP '2026-01-09 00:00:00', TIMESTAMP '2026-01-27 00:00:00', TIMESTAMP '2026-01-27 00:00:00', 'COMPLETADO', 2605.00, 9104, 9103, 1563.00, 1042.00),
-    ('TEST-HIST-002-T1', 'TEST-HIST-002', 1, 'CAMION', TIMESTAMP '2026-02-12 00:00:00', TIMESTAMP '2026-02-12 00:00:00', TIMESTAMP '2026-02-13 00:00:00', TIMESTAMP '2026-02-13 00:00:00', 'COMPLETADO', 430.00, 9102, 9101, 258.00, 172.00),
-    ('TEST-HIST-002-T2', 'TEST-HIST-002', 2, 'BARCO', TIMESTAMP '2026-02-14 00:00:00', TIMESTAMP '2026-02-14 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-05 00:00:00', 'COMPLETADO', 2630.00, 9104, 9103, 1578.00, 1052.00),
-    ('TEST-HIST-003-T1', 'TEST-HIST-003', 1, 'CAMION', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-06 00:00:00', TIMESTAMP '2026-03-06 00:00:00', 'COMPLETADO', 535.00, 9102, 9101, 321.00, 214.00),
-    ('TEST-HIST-003-T2', 'TEST-HIST-003', 2, 'BARCO', TIMESTAMP '2026-03-07 00:00:00', TIMESTAMP '2026-03-07 00:00:00', TIMESTAMP '2026-03-13 00:00:00', TIMESTAMP '2026-03-17 00:00:00', 'COMPLETADO', 1935.00, 9104, 9103, 1161.00, 774.00),
-    ('TEST-HIST-004-T1', 'TEST-HIST-004', 1, 'CAMION', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-09 00:00:00', TIMESTAMP '2026-04-09 00:00:00', 'COMPLETADO', 480.00, 9102, 9101, 288.00, 192.00),
-    ('TEST-HIST-004-T2', 'TEST-HIST-004', 2, 'AVION', TIMESTAMP '2026-04-10 00:00:00', TIMESTAMP '2026-04-10 00:00:00', TIMESTAMP '2026-04-11 00:00:00', TIMESTAMP '2026-04-11 00:00:00', 'COMPLETADO', 3300.00, 9106, 9105, 1980.00, 1320.00),
-    ('TEST-HIST-005-T1', 'TEST-HIST-005', 1, 'CAMION', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-04 00:00:00', TIMESTAMP '2026-06-04 00:00:00', 'COMPLETADO', 380.00, 9102, 9101, 228.00, 152.00),
-    ('TEST-HIST-005-T2', 'TEST-HIST-005', 2, 'BARCO', TIMESTAMP '2026-06-05 00:00:00', TIMESTAMP '2026-06-05 00:00:00', TIMESTAMP '2026-06-23 00:00:00', TIMESTAMP '2026-06-23 00:00:00', 'COMPLETADO', 2580.00, 9104, 9103, 1548.00, 1032.00),
-    ('TEST-HIST-006-T1', 'TEST-HIST-006', 1, 'CAMION', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-10 00:00:00', TIMESTAMP '2026-07-10 00:00:00', 'COMPLETADO', 485.00, 9102, 9101, 291.00, 194.00),
-    ('TEST-HIST-006-T2', 'TEST-HIST-006', 2, 'BARCO', TIMESTAMP '2026-07-11 00:00:00', TIMESTAMP '2026-07-11 00:00:00', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-07-20 00:00:00', 'COMPLETADO', 1885.00, 9104, 9103, 1131.00, 754.00),
-    ('TEST-HIST-007-T1', 'TEST-HIST-007', 1, 'CAMION', TIMESTAMP '2026-01-14 00:00:00', TIMESTAMP '2026-01-14 00:00:00', TIMESTAMP '2026-01-15 00:00:00', TIMESTAMP '2026-01-15 00:00:00', 'COMPLETADO', 430.00, 9102, 9101, 258.00, 172.00),
-    ('TEST-HIST-007-T2', 'TEST-HIST-007', 2, 'BARCO', TIMESTAMP '2026-01-16 00:00:00', TIMESTAMP '2026-01-16 00:00:00', TIMESTAMP '2026-02-05 00:00:00', TIMESTAMP '2026-02-10 00:00:00', 'COMPLETADO', 2750.00, 9104, 9103, 1650.00, 1100.00),
-    ('TEST-HIST-008-T1', 'TEST-HIST-008', 1, 'CAMION', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-16 00:00:00', TIMESTAMP '2026-04-16 00:00:00', 'COMPLETADO', 455.00, 9102, 9101, 273.00, 182.00),
-    ('TEST-HIST-008-T2', 'TEST-HIST-008', 2, 'BARCO', TIMESTAMP '2026-04-17 00:00:00', TIMESTAMP '2026-04-17 00:00:00', TIMESTAMP '2026-05-07 00:00:00', TIMESTAMP '2026-05-11 00:00:00', 'COMPLETADO', 2775.00, 9104, 9103, 1665.00, 1110.00),
-    ('TEST-HIST-009-T1', 'TEST-HIST-009', 1, 'CAMION', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-16 00:00:00', TIMESTAMP '2026-07-16 00:00:00', 'COMPLETADO', 480.00, 9102, 9101, 288.00, 192.00),
-    ('TEST-HIST-009-T2', 'TEST-HIST-009', 2, 'BARCO', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-08-06 00:00:00', TIMESTAMP '2026-08-12 00:00:00', 'COMPLETADO', 2800.00, 9104, 9103, 1680.00, 1120.00),
-    ('TEST-HIST-010-T1', 'TEST-HIST-010', 1, 'CAMION', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-07 00:00:00', TIMESTAMP '2026-05-07 00:00:00', 'COMPLETADO', 380.00, 9102, 9101, 228.00, 152.00),
-    ('TEST-HIST-010-T2', 'TEST-HIST-010', 2, 'BARCO', TIMESTAMP '2026-05-08 00:00:00', TIMESTAMP '2026-05-08 00:00:00', TIMESTAMP '2026-05-26 00:00:00', TIMESTAMP '2026-05-26 00:00:00', 'COMPLETADO', 2580.00, 9104, 9103, 1548.00, 1032.00),
-    ('TEST-HIST-011-T1', 'TEST-HIST-011', 1, 'CAMION', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-05 00:00:00', TIMESTAMP '2026-02-05 00:00:00', 'COMPLETADO', 405.00, 9102, 9101, 243.00, 162.00),
-    ('TEST-HIST-011-T2', 'TEST-HIST-011', 2, 'BARCO', TIMESTAMP '2026-02-06 00:00:00', TIMESTAMP '2026-02-06 00:00:00', TIMESTAMP '2026-02-26 00:00:00', TIMESTAMP '2026-02-28 00:00:00', 'COMPLETADO', 2725.00, 9104, 9103, 1635.00, 1090.00),
-    ('TEST-HIST-011-T3', 'TEST-HIST-011', 3, 'TREN', TIMESTAMP '2026-02-27 00:00:00', TIMESTAMP '2026-03-01 00:00:00', TIMESTAMP '2026-02-28 00:00:00', TIMESTAMP '2026-03-02 00:00:00', 'COMPLETADO', 625.00, 9106, 9107, 375.00, 250.00),
-    ('TEST-HIST-012-T1', 'TEST-HIST-012', 1, 'CAMION', TIMESTAMP '2026-06-17 00:00:00', TIMESTAMP '2026-06-17 00:00:00', TIMESTAMP '2026-06-18 00:00:00', TIMESTAMP '2026-06-18 00:00:00', 'COMPLETADO', 430.00, 9102, 9101, 258.00, 172.00),
-    ('TEST-HIST-012-T2', 'TEST-HIST-012', 2, 'BARCO', TIMESTAMP '2026-06-19 00:00:00', TIMESTAMP '2026-06-19 00:00:00', TIMESTAMP '2026-07-09 00:00:00', TIMESTAMP '2026-07-09 00:00:00', 'COMPLETADO', 2750.00, 9104, 9103, 1650.00, 1100.00),
-    ('TEST-HIST-012-T3', 'TEST-HIST-012', 3, 'TREN', TIMESTAMP '2026-07-10 00:00:00', TIMESTAMP '2026-07-10 00:00:00', TIMESTAMP '2026-07-11 00:00:00', TIMESTAMP '2026-07-11 00:00:00', 'COMPLETADO', 650.00, 9106, 9107, 390.00, 260.00),
-    ('TEST-HIST-013-T1', 'TEST-HIST-013', 1, 'CAMION', TIMESTAMP '2026-08-05 00:00:00', TIMESTAMP '2026-08-05 00:00:00', TIMESTAMP '2026-08-06 00:00:00', TIMESTAMP '2026-08-06 00:00:00', 'COMPLETADO', 455.00, 9102, 9101, 273.00, 182.00),
-    ('TEST-HIST-013-T2', 'TEST-HIST-013', 2, 'AVION', TIMESTAMP '2026-08-07 00:00:00', TIMESTAMP '2026-08-07 00:00:00', TIMESTAMP '2026-08-08 00:00:00', TIMESTAMP '2026-08-08 00:00:00', 'COMPLETADO', 3275.00, 9106, 9105, 1965.00, 1310.00),
-    ('TEST-HIST-014-T1', 'TEST-HIST-014', 1, 'CAMION', TIMESTAMP '2026-01-21 00:00:00', TIMESTAMP '2026-01-21 00:00:00', TIMESTAMP '2026-01-24 00:00:00', TIMESTAMP '2026-01-24 00:00:00', 'COMPLETADO', 640.00, 9106, 9101, 384.00, 256.00),
-    ('TEST-HIST-015-T1', 'TEST-HIST-015', 1, 'CAMION', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-21 00:00:00', TIMESTAMP '2026-03-21 00:00:00', 'COMPLETADO', 540.00, 9106, 9101, 324.00, 216.00),
-    ('TEST-HIST-016-T1', 'TEST-HIST-016', 1, 'CAMION', TIMESTAMP '2026-05-20 00:00:00', TIMESTAMP '2026-05-20 00:00:00', TIMESTAMP '2026-05-23 00:00:00', TIMESTAMP '2026-05-24 00:00:00', 'COMPLETADO', 565.00, 9106, 9101, 339.00, 226.00),
-    ('TEST-HIST-017-T1', 'TEST-HIST-017', 1, 'CAMION', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-22 00:00:00', TIMESTAMP '2026-08-22 00:00:00', 'COMPLETADO', 590.00, 9106, 9101, 354.00, 236.00),
-    ('TEST-HIST-018-T1', 'TEST-HIST-018', 1, 'CAMION', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-11 00:00:00', TIMESTAMP '2026-09-11 00:00:00', 'COMPLETADO', 535.00, 9102, 9101, 321.00, 214.00),
-    ('TEST-HIST-018-T2', 'TEST-HIST-018', 2, 'BARCO', TIMESTAMP '2026-09-12 00:00:00', TIMESTAMP '2026-09-12 00:00:00', TIMESTAMP '2026-09-18 00:00:00', TIMESTAMP '2026-09-18 00:00:00', 'COMPLETADO', 1935.00, 9104, 9103, 1161.00, 774.00),
-    ('TEST-HIST-019-T1', 'TEST-HIST-019', 1, 'CAMION', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-25 00:00:00', TIMESTAMP '2026-09-25 00:00:00', 'COMPLETADO', 560.00, 9102, 9101, 336.00, 224.00),
-    ('TEST-HIST-019-T2', 'TEST-HIST-019', 2, 'BARCO', TIMESTAMP '2026-09-26 00:00:00', TIMESTAMP '2026-09-26 00:00:00', TIMESTAMP '2026-10-02 00:00:00', TIMESTAMP '2026-10-07 00:00:00', 'COMPLETADO', 1960.00, 9104, 9103, 1176.00, 784.00),
-    ('TEST-HIST-020-T1', 'TEST-HIST-020', 1, 'CAMION', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-17 00:00:00', TIMESTAMP '2026-09-17 00:00:00', 'COMPLETADO', 380.00, 9102, 9101, 228.00, 152.00),
-    ('TEST-HIST-020-T2', 'TEST-HIST-020', 2, 'BARCO', TIMESTAMP '2026-09-18 00:00:00', TIMESTAMP '2026-09-18 00:00:00', TIMESTAMP '2026-10-06 00:00:00', TIMESTAMP '2026-10-06 00:00:00', 'COMPLETADO', 2580.00, 9104, 9103, 1548.00, 1032.00),
-    ('TEST-HIST-021-T1', 'TEST-HIST-021', 1, 'CAMION', TIMESTAMP '2026-10-18 00:00:00', TIMESTAMP '2026-10-18 00:00:00', TIMESTAMP '2026-10-19 00:00:00', TIMESTAMP '2026-10-19 00:00:00', 'COMPLETADO', 405.00, 9102, 9101, 243.00, 162.00),
-    ('TEST-HIST-021-T2', 'TEST-HIST-021', 2, 'BARCO', TIMESTAMP '2026-10-20 00:00:00', TIMESTAMP '2026-10-20 00:00:00', TIMESTAMP '2026-11-09 00:00:00', NULL, 'EN_CURSO', 2725.00, 9104, 9103, 1635.00, 1090.00),
-    ('TEST-HIST-022-T1', 'TEST-HIST-022', 1, 'CAMION', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-16 00:00:00', TIMESTAMP '2026-10-16 00:00:00', 'COMPLETADO', 510.00, 9102, 9101, 306.00, 204.00),
-    ('TEST-HIST-022-T2', 'TEST-HIST-022', 2, 'BARCO', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-23 00:00:00', NULL, 'EN_CURSO', 1910.00, 9104, 9103, 1146.00, 764.00),
-    ('TEST-HIST-023-T1', 'TEST-HIST-023', 1, 'CAMION', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-06 00:00:00', NULL, 'EN_CURSO', 615.00, 9106, 9101, 369.00, 246.00),
-    ('TEST-HIST-024-T1', 'TEST-HIST-024', 1, 'CAMION', TIMESTAMP '2026-05-27 00:00:00', NULL, TIMESTAMP '2026-05-28 00:00:00', NULL, 'CANCELADO', 480.00, 9102, 9101, 288.00, 192.00),
-    ('TEST-HIST-024-T2', 'TEST-HIST-024', 2, 'AVION', TIMESTAMP '2026-05-29 00:00:00', NULL, TIMESTAMP '2026-05-30 00:00:00', NULL, 'CANCELADO', 3300.00, 9106, 9105, 1980.00, 1320.00);
+    ('ENV-2026-0001-T1', 'ENV-2026-0001', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-01-07 00:00:00', TIMESTAMP '2026-01-07 00:00:00', TIMESTAMP '2026-01-08 00:00:00', TIMESTAMP '2026-01-08 00:00:00', 'COMPLETADO', 405.00, 9102, 9101, 243.00, 162.00),
+    ('ENV-2026-0001-T2', 'ENV-2026-0001', 2, 'BARCO', 'Puerto de Buenos Aires', 'Madrid', 'Argentina', 'España', TIMESTAMP '2026-01-09 00:00:00', TIMESTAMP '2026-01-09 00:00:00', TIMESTAMP '2026-01-27 00:00:00', TIMESTAMP '2026-01-27 00:00:00', 'COMPLETADO', 2605.00, 9104, 9103, 1563.00, 1042.00),
+    ('ENV-2026-0002-T1', 'ENV-2026-0002', 1, 'CAMION', 'Córdoba', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-01-14 00:00:00', TIMESTAMP '2026-01-14 00:00:00', TIMESTAMP '2026-01-15 00:00:00', TIMESTAMP '2026-01-15 00:00:00', 'COMPLETADO', 430.00, 9102, 9101, 258.00, 172.00),
+    ('ENV-2026-0002-T2', 'ENV-2026-0002', 2, 'BARCO', 'Puerto de Rosario', 'Lisboa', 'Argentina', 'Portugal', TIMESTAMP '2026-01-16 00:00:00', TIMESTAMP '2026-01-16 00:00:00', TIMESTAMP '2026-02-05 00:00:00', TIMESTAMP '2026-02-10 00:00:00', 'COMPLETADO', 2750.00, 9104, 9103, 1650.00, 1100.00),
+    ('ENV-2026-0003-T1', 'ENV-2026-0003', 1, 'CAMION', 'Mendoza', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-01-21 00:00:00', TIMESTAMP '2026-01-21 00:00:00', TIMESTAMP '2026-01-24 00:00:00', TIMESTAMP '2026-01-24 00:00:00', 'COMPLETADO', 640.00, 9106, 9101, 384.00, 256.00),
+    ('ENV-2026-0004-T1', 'ENV-2026-0004', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-01-28 00:00:00', TIMESTAMP '2026-01-28 00:00:00', TIMESTAMP '2026-01-29 00:00:00', TIMESTAMP '2026-01-29 00:00:00', 'COMPLETADO', 595.00, 9102, 9101, 357.00, 238.00),
+    ('ENV-2026-0004-T2', 'ENV-2026-0004', 2, 'BARCO', 'Puerto de Buenos Aires', 'Madrid', 'Argentina', 'España', TIMESTAMP '2026-01-30 00:00:00', TIMESTAMP '2026-01-30 00:00:00', TIMESTAMP '2026-02-17 00:00:00', TIMESTAMP '2026-02-17 00:00:00', 'COMPLETADO', 2450.00, 9111, 9110, 1470.00, 980.00),
+    ('ENV-2026-0005-T1', 'ENV-2026-0005', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-05 00:00:00', TIMESTAMP '2026-02-05 00:00:00', 'COMPLETADO', 405.00, 9102, 9101, 243.00, 162.00),
+    ('ENV-2026-0005-T2', 'ENV-2026-0005', 2, 'BARCO', 'Puerto de Buenos Aires', 'Puerto de Le Havre', 'Argentina', 'Francia', TIMESTAMP '2026-02-06 00:00:00', TIMESTAMP '2026-02-06 00:00:00', TIMESTAMP '2026-02-26 00:00:00', TIMESTAMP '2026-02-28 00:00:00', 'COMPLETADO', 2725.00, 9104, 9103, 1635.00, 1090.00),
+    ('ENV-2026-0005-T3', 'ENV-2026-0005', 3, 'TREN', 'Puerto de Le Havre', 'París', 'Francia', 'Francia', TIMESTAMP '2026-02-27 00:00:00', TIMESTAMP '2026-03-01 00:00:00', TIMESTAMP '2026-02-28 00:00:00', TIMESTAMP '2026-03-02 00:00:00', 'COMPLETADO', 625.00, 9106, 9107, 375.00, 250.00),
+    ('ENV-2026-0006-T1', 'ENV-2026-0006', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-04 00:00:00', TIMESTAMP '2026-02-05 00:00:00', TIMESTAMP '2026-02-05 00:00:00', 'COMPLETADO', 445.00, 9109, 9108, 267.00, 178.00),
+    ('ENV-2026-0006-T2', 'ENV-2026-0006', 2, 'BARCO', 'Puerto de Rosario', 'Rotterdam', 'Argentina', 'Países Bajos', TIMESTAMP '2026-02-06 00:00:00', TIMESTAMP '2026-02-06 00:00:00', TIMESTAMP '2026-02-28 00:00:00', TIMESTAMP '2026-02-28 00:00:00', 'COMPLETADO', 2300.00, 9111, 9110, 1380.00, 920.00),
+    ('ENV-2026-0007-T1', 'ENV-2026-0007', 1, 'CAMION', 'Mendoza', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-02-11 00:00:00', TIMESTAMP '2026-02-11 00:00:00', TIMESTAMP '2026-02-13 00:00:00', TIMESTAMP '2026-02-13 00:00:00', 'COMPLETADO', 620.00, 9119, 9117, 372.00, 248.00),
+    ('ENV-2026-0007-T2', 'ENV-2026-0007', 2, 'BARCO', 'Puerto de Buenos Aires', 'Nueva York', 'Argentina', 'Estados Unidos', TIMESTAMP '2026-02-14 00:00:00', TIMESTAMP '2026-02-14 00:00:00', TIMESTAMP '2026-03-06 00:00:00', TIMESTAMP '2026-03-06 00:00:00', 'COMPLETADO', 2475.00, 9122, 9116, 1485.00, 990.00),
+    ('ENV-2026-0008-T1', 'ENV-2026-0008', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-02-12 00:00:00', TIMESTAMP '2026-02-12 00:00:00', TIMESTAMP '2026-02-13 00:00:00', TIMESTAMP '2026-02-13 00:00:00', 'COMPLETADO', 430.00, 9102, 9101, 258.00, 172.00),
+    ('ENV-2026-0008-T2', 'ENV-2026-0008', 2, 'BARCO', 'Puerto de Buenos Aires', 'Madrid', 'Argentina', 'España', TIMESTAMP '2026-02-14 00:00:00', TIMESTAMP '2026-02-14 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-05 00:00:00', 'COMPLETADO', 2630.00, 9104, 9103, 1578.00, 1052.00),
+    ('ENV-2026-0009-T1', 'ENV-2026-0009', 1, 'CAMION', 'Buenos Aires', 'Aeropuerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-02-18 00:00:00', TIMESTAMP '2026-02-18 00:00:00', TIMESTAMP '2026-02-19 00:00:00', TIMESTAMP '2026-02-19 00:00:00', 'COMPLETADO', 570.00, 9109, 9112, 342.00, 228.00),
+    ('ENV-2026-0009-T2', 'ENV-2026-0009', 2, 'AVION', 'Aeropuerto de Buenos Aires', 'Miami', 'Argentina', 'Estados Unidos', TIMESTAMP '2026-02-20 00:00:00', TIMESTAMP '2026-02-20 00:00:00', TIMESTAMP '2026-02-21 00:00:00', TIMESTAMP '2026-02-21 00:00:00', 'COMPLETADO', 3375.00, 9114, 9113, 2025.00, 1350.00),
+    ('ENV-2026-0010-T1', 'ENV-2026-0010', 1, 'CAMION', 'Córdoba', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-02-25 00:00:00', TIMESTAMP '2026-02-25 00:00:00', TIMESTAMP '2026-02-26 00:00:00', TIMESTAMP '2026-02-26 00:00:00', 'COMPLETADO', 520.00, 9102, 9101, 312.00, 208.00),
+    ('ENV-2026-0010-T2', 'ENV-2026-0010', 2, 'BARCO', 'Puerto de Rosario', 'Lisboa', 'Argentina', 'Portugal', TIMESTAMP '2026-02-27 00:00:00', TIMESTAMP '2026-02-27 00:00:00', TIMESTAMP '2026-03-19 00:00:00', TIMESTAMP '2026-03-24 00:00:00', 'COMPLETADO', 2375.00, 9104, 9103, 1425.00, 950.00),
+    ('ENV-2026-0011-T1', 'ENV-2026-0011', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-06 00:00:00', TIMESTAMP '2026-03-06 00:00:00', 'COMPLETADO', 535.00, 9102, 9101, 321.00, 214.00),
+    ('ENV-2026-0011-T2', 'ENV-2026-0011', 2, 'BARCO', 'Puerto de Rosario', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-03-07 00:00:00', TIMESTAMP '2026-03-07 00:00:00', TIMESTAMP '2026-03-13 00:00:00', TIMESTAMP '2026-03-17 00:00:00', 'COMPLETADO', 1935.00, 9104, 9103, 1161.00, 774.00),
+    ('ENV-2026-0012-T1', 'ENV-2026-0012', 1, 'CAMION', 'Buenos Aires', 'Montevideo', 'Argentina', 'Uruguay', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-04 00:00:00', TIMESTAMP '2026-03-06 00:00:00', TIMESTAMP '2026-03-06 00:00:00', 'COMPLETADO', 690.00, 9119, 9115, 414.00, 276.00),
+    ('ENV-2026-0013-T1', 'ENV-2026-0013', 1, 'CAMION', 'Bahía Blanca', 'Puerto de Bahía Blanca', 'Argentina', 'Argentina', TIMESTAMP '2026-03-11 00:00:00', TIMESTAMP '2026-03-11 00:00:00', TIMESTAMP '2026-03-12 00:00:00', TIMESTAMP '2026-03-12 00:00:00', 'COMPLETADO', 620.00, 9109, 9112, 372.00, 248.00),
+    ('ENV-2026-0013-T2', 'ENV-2026-0013', 2, 'BARCO', 'Puerto de Bahía Blanca', 'Hamburgo', 'Argentina', 'Alemania', TIMESTAMP '2026-03-13 00:00:00', TIMESTAMP '2026-03-13 00:00:00', TIMESTAMP '2026-04-06 00:00:00', TIMESTAMP '2026-04-06 00:00:00', 'COMPLETADO', 2475.00, 9111, 9110, 1485.00, 990.00),
+    ('ENV-2026-0014-T1', 'ENV-2026-0014', 1, 'CAMION', 'Mendoza', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-21 00:00:00', TIMESTAMP '2026-03-21 00:00:00', 'COMPLETADO', 540.00, 9106, 9101, 324.00, 216.00),
+    ('ENV-2026-0015-T1', 'ENV-2026-0015', 1, 'CAMION', 'Rosario', 'Aeropuerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-18 00:00:00', TIMESTAMP '2026-03-19 00:00:00', TIMESTAMP '2026-03-19 00:00:00', 'COMPLETADO', 570.00, 9119, 9115, 342.00, 228.00),
+    ('ENV-2026-0015-T2', 'ENV-2026-0015', 2, 'AVION', 'Aeropuerto de Rosario', 'Lima', 'Argentina', 'Perú', TIMESTAMP '2026-03-20 00:00:00', TIMESTAMP '2026-03-20 00:00:00', TIMESTAMP '2026-03-21 00:00:00', TIMESTAMP '2026-03-21 00:00:00', 'COMPLETADO', 3375.00, 9121, 9118, 2025.00, 1350.00),
+    ('ENV-2026-0016-T1', 'ENV-2026-0016', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-03-25 00:00:00', TIMESTAMP '2026-03-25 00:00:00', TIMESTAMP '2026-03-27 00:00:00', TIMESTAMP '2026-03-27 00:00:00', 'COMPLETADO', 520.00, 9109, 9108, 312.00, 208.00),
+    ('ENV-2026-0016-T2', 'ENV-2026-0016', 2, 'BARCO', 'Puerto de Rosario', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-03-28 00:00:00', TIMESTAMP '2026-03-28 00:00:00', TIMESTAMP '2026-04-03 00:00:00', TIMESTAMP '2026-04-06 00:00:00', 'COMPLETADO', 2375.00, 9104, 9103, 1425.00, 950.00),
+    ('ENV-2026-0017-T1', 'ENV-2026-0017', 1, 'CAMION', 'Buenos Aires', 'Aeropuerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-09 00:00:00', TIMESTAMP '2026-04-09 00:00:00', 'COMPLETADO', 480.00, 9102, 9101, 288.00, 192.00),
+    ('ENV-2026-0017-T2', 'ENV-2026-0017', 2, 'AVION', 'Aeropuerto de Buenos Aires', 'Miami', 'Argentina', 'Estados Unidos', TIMESTAMP '2026-04-10 00:00:00', TIMESTAMP '2026-04-10 00:00:00', TIMESTAMP '2026-04-11 00:00:00', TIMESTAMP '2026-04-11 00:00:00', 'COMPLETADO', 3300.00, 9106, 9105, 1980.00, 1320.00),
+    ('ENV-2026-0018-T1', 'ENV-2026-0018', 1, 'CAMION', 'Tucumán', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-08 00:00:00', TIMESTAMP '2026-04-10 00:00:00', TIMESTAMP '2026-04-10 00:00:00', 'COMPLETADO', 545.00, 9109, 9108, 327.00, 218.00),
+    ('ENV-2026-0018-T2', 'ENV-2026-0018', 2, 'BARCO', 'Puerto de Rosario', 'Rotterdam', 'Argentina', 'Países Bajos', TIMESTAMP '2026-04-11 00:00:00', TIMESTAMP '2026-04-11 00:00:00', TIMESTAMP '2026-05-03 00:00:00', TIMESTAMP '2026-05-03 00:00:00', 'COMPLETADO', 2400.00, 9111, 9110, 1440.00, 960.00),
+    ('ENV-2026-0019-T1', 'ENV-2026-0019', 1, 'CAMION', 'Córdoba', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-16 00:00:00', TIMESTAMP '2026-04-16 00:00:00', 'COMPLETADO', 455.00, 9102, 9101, 273.00, 182.00),
+    ('ENV-2026-0019-T2', 'ENV-2026-0019', 2, 'BARCO', 'Puerto de Rosario', 'Lisboa', 'Argentina', 'Portugal', TIMESTAMP '2026-04-17 00:00:00', TIMESTAMP '2026-04-17 00:00:00', TIMESTAMP '2026-05-07 00:00:00', TIMESTAMP '2026-05-11 00:00:00', 'COMPLETADO', 2775.00, 9104, 9103, 1665.00, 1110.00),
+    ('ENV-2026-0020-T1', 'ENV-2026-0020', 1, 'CAMION', 'Rosario', 'Asunción', 'Argentina', 'Paraguay', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-15 00:00:00', TIMESTAMP '2026-04-18 00:00:00', TIMESTAMP '2026-04-18 00:00:00', 'COMPLETADO', 880.00, 9120, 9115, 528.00, 352.00),
+    ('ENV-2026-0021-T1', 'ENV-2026-0021', 1, 'CAMION', 'Buenos Aires', 'Aeropuerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-04-22 00:00:00', TIMESTAMP '2026-04-22 00:00:00', TIMESTAMP '2026-04-23 00:00:00', TIMESTAMP '2026-04-23 00:00:00', 'COMPLETADO', 445.00, 9109, 9112, 267.00, 178.00),
+    ('ENV-2026-0021-T2', 'ENV-2026-0021', 2, 'AVION', 'Aeropuerto de Buenos Aires', 'Ciudad de México', 'Argentina', 'México', TIMESTAMP '2026-04-24 00:00:00', TIMESTAMP '2026-04-24 00:00:00', TIMESTAMP '2026-04-25 00:00:00', TIMESTAMP '2026-04-25 00:00:00', 'COMPLETADO', 3250.00, 9114, 9113, 1950.00, 1300.00),
+    ('ENV-2026-0022-T1', 'ENV-2026-0022', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-07 00:00:00', TIMESTAMP '2026-05-07 00:00:00', 'COMPLETADO', 380.00, 9102, 9101, 228.00, 152.00),
+    ('ENV-2026-0022-T2', 'ENV-2026-0022', 2, 'BARCO', 'Puerto de Buenos Aires', 'Madrid', 'Argentina', 'España', TIMESTAMP '2026-05-08 00:00:00', TIMESTAMP '2026-05-08 00:00:00', TIMESTAMP '2026-05-26 00:00:00', TIMESTAMP '2026-05-26 00:00:00', 'COMPLETADO', 2580.00, 9104, 9103, 1548.00, 1032.00),
+    ('ENV-2026-0023-T1', 'ENV-2026-0023', 1, 'CAMION', 'Córdoba', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-06 00:00:00', TIMESTAMP '2026-05-09 00:00:00', TIMESTAMP '2026-05-09 00:00:00', 'COMPLETADO', 760.00, 9121, 9117, 456.00, 304.00),
+    ('ENV-2026-0024-T1', 'ENV-2026-0024', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-05-13 00:00:00', TIMESTAMP '2026-05-13 00:00:00', TIMESTAMP '2026-05-14 00:00:00', TIMESTAMP '2026-05-14 00:00:00', 'COMPLETADO', 445.00, 9102, 9101, 267.00, 178.00),
+    ('ENV-2026-0024-T2', 'ENV-2026-0024', 2, 'BARCO', 'Puerto de Buenos Aires', 'Puerto de Le Havre', 'Argentina', 'Francia', TIMESTAMP '2026-05-15 00:00:00', TIMESTAMP '2026-05-15 00:00:00', TIMESTAMP '2026-06-04 00:00:00', TIMESTAMP '2026-06-05 00:00:00', 'COMPLETADO', 2300.00, 9104, 9103, 1380.00, 920.00),
+    ('ENV-2026-0024-T3', 'ENV-2026-0024', 3, 'TREN', 'Puerto de Le Havre', 'París', 'Francia', 'Francia', TIMESTAMP '2026-06-05 00:00:00', TIMESTAMP '2026-06-06 00:00:00', TIMESTAMP '2026-06-06 00:00:00', TIMESTAMP '2026-06-07 00:00:00', 'COMPLETADO', 840.00, 9106, 9107, 504.00, 336.00),
+    ('ENV-2026-0025-T1', 'ENV-2026-0025', 1, 'CAMION', 'Mendoza', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-05-20 00:00:00', TIMESTAMP '2026-05-20 00:00:00', TIMESTAMP '2026-05-23 00:00:00', TIMESTAMP '2026-05-24 00:00:00', 'COMPLETADO', 565.00, 9106, 9101, 339.00, 226.00),
+    ('ENV-2026-0026-T1', 'ENV-2026-0026', 1, 'CAMION', 'Buenos Aires', 'Aeropuerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-05-27 00:00:00', NULL, TIMESTAMP '2026-05-28 00:00:00', NULL, 'CANCELADO', 480.00, 9102, 9101, 288.00, 192.00),
+    ('ENV-2026-0026-T2', 'ENV-2026-0026', 2, 'AVION', 'Aeropuerto de Buenos Aires', 'Miami', 'Argentina', 'Estados Unidos', TIMESTAMP '2026-05-29 00:00:00', NULL, TIMESTAMP '2026-05-30 00:00:00', NULL, 'CANCELADO', 3300.00, 9106, 9105, 1980.00, 1320.00),
+    ('ENV-2026-0027-T1', 'ENV-2026-0027', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-04 00:00:00', TIMESTAMP '2026-06-04 00:00:00', 'COMPLETADO', 380.00, 9102, 9101, 228.00, 152.00),
+    ('ENV-2026-0027-T2', 'ENV-2026-0027', 2, 'BARCO', 'Puerto de Buenos Aires', 'Madrid', 'Argentina', 'España', TIMESTAMP '2026-06-05 00:00:00', TIMESTAMP '2026-06-05 00:00:00', TIMESTAMP '2026-06-23 00:00:00', TIMESTAMP '2026-06-23 00:00:00', 'COMPLETADO', 2580.00, 9104, 9103, 1548.00, 1032.00),
+    ('ENV-2026-0028-T1', 'ENV-2026-0028', 1, 'CAMION', 'Mendoza', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-03 00:00:00', TIMESTAMP '2026-06-06 00:00:00', TIMESTAMP '2026-06-06 00:00:00', 'COMPLETADO', 610.00, 9106, 9101, 366.00, 244.00),
+    ('ENV-2026-0029-T1', 'ENV-2026-0029', 1, 'CAMION', 'Posadas', 'Asunción', 'Argentina', 'Paraguay', TIMESTAMP '2026-06-10 00:00:00', TIMESTAMP '2026-06-10 00:00:00', TIMESTAMP '2026-06-11 00:00:00', TIMESTAMP '2026-06-11 00:00:00', 'COMPLETADO', 410.00, 9120, 9115, 246.00, 164.00),
+    ('ENV-2026-0030-T1', 'ENV-2026-0030', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-06-17 00:00:00', TIMESTAMP '2026-06-17 00:00:00', TIMESTAMP '2026-06-18 00:00:00', TIMESTAMP '2026-06-18 00:00:00', 'COMPLETADO', 430.00, 9102, 9101, 258.00, 172.00),
+    ('ENV-2026-0030-T2', 'ENV-2026-0030', 2, 'BARCO', 'Puerto de Buenos Aires', 'Puerto de Le Havre', 'Argentina', 'Francia', TIMESTAMP '2026-06-19 00:00:00', TIMESTAMP '2026-06-19 00:00:00', TIMESTAMP '2026-07-09 00:00:00', TIMESTAMP '2026-07-09 00:00:00', 'COMPLETADO', 2750.00, 9104, 9103, 1650.00, 1100.00),
+    ('ENV-2026-0030-T3', 'ENV-2026-0030', 3, 'TREN', 'Puerto de Le Havre', 'París', 'Francia', 'Francia', TIMESTAMP '2026-07-10 00:00:00', TIMESTAMP '2026-07-10 00:00:00', TIMESTAMP '2026-07-11 00:00:00', TIMESTAMP '2026-07-11 00:00:00', 'COMPLETADO', 650.00, 9106, 9107, 390.00, 260.00),
+    ('ENV-2026-0031-T1', 'ENV-2026-0031', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-06-24 00:00:00', TIMESTAMP '2026-06-24 00:00:00', TIMESTAMP '2026-06-26 00:00:00', TIMESTAMP '2026-06-26 00:00:00', 'COMPLETADO', 495.00, 9102, 9101, 297.00, 198.00),
+    ('ENV-2026-0031-T2', 'ENV-2026-0031', 2, 'BARCO', 'Puerto de Rosario', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-06-27 00:00:00', TIMESTAMP '2026-06-27 00:00:00', TIMESTAMP '2026-07-03 00:00:00', TIMESTAMP '2026-07-07 00:00:00', 'COMPLETADO', 2350.00, 9104, 9103, 1410.00, 940.00),
+    ('ENV-2026-0032-T1', 'ENV-2026-0032', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-10 00:00:00', TIMESTAMP '2026-07-10 00:00:00', 'COMPLETADO', 485.00, 9102, 9101, 291.00, 194.00),
+    ('ENV-2026-0032-T2', 'ENV-2026-0032', 2, 'BARCO', 'Puerto de Rosario', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-07-11 00:00:00', TIMESTAMP '2026-07-11 00:00:00', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-07-20 00:00:00', 'COMPLETADO', 1885.00, 9104, 9103, 1131.00, 754.00),
+    ('ENV-2026-0033-T1', 'ENV-2026-0033', 1, 'CAMION', 'Mendoza', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-07-08 00:00:00', NULL, TIMESTAMP '2026-07-11 00:00:00', NULL, 'CANCELADO', 580.00, 9106, 9101, 348.00, 232.00),
+    ('ENV-2026-0034-T1', 'ENV-2026-0034', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-08 00:00:00', TIMESTAMP '2026-07-09 00:00:00', TIMESTAMP '2026-07-09 00:00:00', 'COMPLETADO', 430.00, 9109, 9108, 258.00, 172.00),
+    ('ENV-2026-0034-T2', 'ENV-2026-0034', 2, 'BARCO', 'Puerto de Rosario', 'Shanghái', 'Argentina', 'China', TIMESTAMP '2026-07-10 00:00:00', TIMESTAMP '2026-07-10 00:00:00', TIMESTAMP '2026-08-14 00:00:00', TIMESTAMP '2026-08-16 00:00:00', 'COMPLETADO', 4150.00, 9111, 9110, 2490.00, 1660.00),
+    ('ENV-2026-0035-T1', 'ENV-2026-0035', 1, 'CAMION', 'Córdoba', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-16 00:00:00', TIMESTAMP '2026-07-16 00:00:00', 'COMPLETADO', 480.00, 9102, 9101, 288.00, 192.00),
+    ('ENV-2026-0035-T2', 'ENV-2026-0035', 2, 'BARCO', 'Puerto de Rosario', 'Lisboa', 'Argentina', 'Portugal', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-08-06 00:00:00', TIMESTAMP '2026-08-12 00:00:00', 'COMPLETADO', 2800.00, 9104, 9103, 1680.00, 1120.00),
+    ('ENV-2026-0036-T1', 'ENV-2026-0036', 1, 'CAMION', 'Mendoza', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-15 00:00:00', TIMESTAMP '2026-07-17 00:00:00', TIMESTAMP '2026-07-17 00:00:00', 'COMPLETADO', 495.00, 9119, 9117, 297.00, 198.00),
+    ('ENV-2026-0036-T2', 'ENV-2026-0036', 2, 'BARCO', 'Puerto de Buenos Aires', 'Nueva York', 'Argentina', 'Estados Unidos', TIMESTAMP '2026-07-18 00:00:00', TIMESTAMP '2026-07-18 00:00:00', TIMESTAMP '2026-08-07 00:00:00', TIMESTAMP '2026-08-09 00:00:00', 'COMPLETADO', 2350.00, 9122, 9116, 1410.00, 940.00),
+    ('ENV-2026-0037-T1', 'ENV-2026-0037', 1, 'CAMION', 'Córdoba', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-07-29 00:00:00', TIMESTAMP '2026-07-29 00:00:00', TIMESTAMP '2026-07-30 00:00:00', TIMESTAMP '2026-07-30 00:00:00', 'COMPLETADO', 620.00, 9102, 9101, 372.00, 248.00),
+    ('ENV-2026-0037-T2', 'ENV-2026-0037', 2, 'BARCO', 'Puerto de Rosario', 'Madrid', 'Argentina', 'España', TIMESTAMP '2026-07-31 00:00:00', TIMESTAMP '2026-07-31 00:00:00', TIMESTAMP '2026-08-18 00:00:00', TIMESTAMP '2026-08-18 00:00:00', 'COMPLETADO', 2475.00, 9111, 9110, 1485.00, 990.00),
+    ('ENV-2026-0038-T1', 'ENV-2026-0038', 1, 'CAMION', 'Buenos Aires', 'Aeropuerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-08-05 00:00:00', TIMESTAMP '2026-08-05 00:00:00', TIMESTAMP '2026-08-06 00:00:00', TIMESTAMP '2026-08-06 00:00:00', 'COMPLETADO', 455.00, 9102, 9101, 273.00, 182.00),
+    ('ENV-2026-0038-T2', 'ENV-2026-0038', 2, 'AVION', 'Aeropuerto de Buenos Aires', 'Miami', 'Argentina', 'Estados Unidos', TIMESTAMP '2026-08-07 00:00:00', TIMESTAMP '2026-08-07 00:00:00', TIMESTAMP '2026-08-08 00:00:00', TIMESTAMP '2026-08-08 00:00:00', 'COMPLETADO', 3275.00, 9106, 9105, 1965.00, 1310.00),
+    ('ENV-2026-0039-T1', 'ENV-2026-0039', 1, 'CAMION', 'Bahía Blanca', 'Puerto de Bahía Blanca', 'Argentina', 'Argentina', TIMESTAMP '2026-08-12 00:00:00', TIMESTAMP '2026-08-12 00:00:00', TIMESTAMP '2026-08-13 00:00:00', TIMESTAMP '2026-08-13 00:00:00', 'COMPLETADO', 420.00, 9109, 9112, 252.00, 168.00),
+    ('ENV-2026-0039-T2', 'ENV-2026-0039', 2, 'BARCO', 'Puerto de Bahía Blanca', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-08-14 00:00:00', TIMESTAMP '2026-08-14 00:00:00', TIMESTAMP '2026-08-22 00:00:00', TIMESTAMP '2026-08-25 00:00:00', 'COMPLETADO', 2500.00, 9104, 9103, 1500.00, 1000.00),
+    ('ENV-2026-0040-T1', 'ENV-2026-0040', 1, 'CAMION', 'Mendoza', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-22 00:00:00', TIMESTAMP '2026-08-22 00:00:00', 'COMPLETADO', 590.00, 9106, 9101, 354.00, 236.00),
+    ('ENV-2026-0041-T1', 'ENV-2026-0041', 1, 'CAMION', 'Buenos Aires', 'Montevideo', 'Argentina', 'Uruguay', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-19 00:00:00', TIMESTAMP '2026-08-21 00:00:00', TIMESTAMP '2026-08-21 00:00:00', 'COMPLETADO', 705.00, 9119, 9115, 423.00, 282.00),
+    ('ENV-2026-0042-T1', 'ENV-2026-0042', 1, 'CAMION', 'Buenos Aires', 'Aeropuerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-08-26 00:00:00', TIMESTAMP '2026-08-26 00:00:00', TIMESTAMP '2026-08-27 00:00:00', TIMESTAMP '2026-08-27 00:00:00', 'COMPLETADO', 545.00, 9109, 9112, 327.00, 218.00),
+    ('ENV-2026-0042-T2', 'ENV-2026-0042', 2, 'AVION', 'Aeropuerto de Buenos Aires', 'Miami', 'Argentina', 'Estados Unidos', TIMESTAMP '2026-08-28 00:00:00', TIMESTAMP '2026-08-28 00:00:00', TIMESTAMP '2026-08-29 00:00:00', TIMESTAMP '2026-08-29 00:00:00', 'COMPLETADO', 3350.00, 9114, 9113, 2010.00, 1340.00),
+    ('ENV-2026-0043-T1', 'ENV-2026-0043', 1, 'CAMION', 'Tucumán', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-09-02 00:00:00', TIMESTAMP '2026-09-02 00:00:00', TIMESTAMP '2026-09-04 00:00:00', TIMESTAMP '2026-09-04 00:00:00', 'COMPLETADO', 495.00, 9109, 9108, 297.00, 198.00),
+    ('ENV-2026-0043-T2', 'ENV-2026-0043', 2, 'BARCO', 'Puerto de Rosario', 'Rotterdam', 'Argentina', 'Países Bajos', TIMESTAMP '2026-09-05 00:00:00', TIMESTAMP '2026-09-05 00:00:00', TIMESTAMP '2026-09-27 00:00:00', TIMESTAMP '2026-09-28 00:00:00', 'COMPLETADO', 2350.00, 9111, 9110, 1410.00, 940.00),
+    ('ENV-2026-0044-T1', 'ENV-2026-0044', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-11 00:00:00', TIMESTAMP '2026-09-11 00:00:00', 'COMPLETADO', 535.00, 9102, 9101, 321.00, 214.00),
+    ('ENV-2026-0044-T2', 'ENV-2026-0044', 2, 'BARCO', 'Puerto de Rosario', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-09-12 00:00:00', TIMESTAMP '2026-09-12 00:00:00', TIMESTAMP '2026-09-18 00:00:00', TIMESTAMP '2026-09-18 00:00:00', 'COMPLETADO', 1935.00, 9104, 9103, 1161.00, 774.00),
+    ('ENV-2026-0045-T1', 'ENV-2026-0045', 1, 'CAMION', 'Córdoba', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-09 00:00:00', TIMESTAMP '2026-09-10 00:00:00', TIMESTAMP '2026-09-10 00:00:00', 'COMPLETADO', 570.00, 9102, 9101, 342.00, 228.00),
+    ('ENV-2026-0045-T2', 'ENV-2026-0045', 2, 'BARCO', 'Puerto de Rosario', 'Lisboa', 'Argentina', 'Portugal', TIMESTAMP '2026-09-11 00:00:00', TIMESTAMP '2026-09-11 00:00:00', TIMESTAMP '2026-10-01 00:00:00', TIMESTAMP '2026-10-07 00:00:00', 'COMPLETADO', 2425.00, 9104, 9103, 1455.00, 970.00),
+    ('ENV-2026-0046-T1', 'ENV-2026-0046', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-17 00:00:00', TIMESTAMP '2026-09-17 00:00:00', 'COMPLETADO', 380.00, 9102, 9101, 228.00, 152.00),
+    ('ENV-2026-0046-T2', 'ENV-2026-0046', 2, 'BARCO', 'Puerto de Buenos Aires', 'Madrid', 'Argentina', 'España', TIMESTAMP '2026-09-18 00:00:00', TIMESTAMP '2026-09-18 00:00:00', TIMESTAMP '2026-10-06 00:00:00', TIMESTAMP '2026-10-06 00:00:00', 'COMPLETADO', 2580.00, 9104, 9103, 1548.00, 1032.00),
+    ('ENV-2026-0047-T1', 'ENV-2026-0047', 1, 'CAMION', 'Rosario', 'Asunción', 'Argentina', 'Paraguay', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-16 00:00:00', TIMESTAMP '2026-09-19 00:00:00', TIMESTAMP '2026-09-20 00:00:00', 'COMPLETADO', 895.00, 9120, 9115, 537.00, 358.00),
+    ('ENV-2026-0048-T1', 'ENV-2026-0048', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-25 00:00:00', TIMESTAMP '2026-09-25 00:00:00', 'COMPLETADO', 560.00, 9102, 9101, 336.00, 224.00),
+    ('ENV-2026-0048-T2', 'ENV-2026-0048', 2, 'BARCO', 'Puerto de Rosario', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-09-26 00:00:00', TIMESTAMP '2026-09-26 00:00:00', TIMESTAMP '2026-10-02 00:00:00', TIMESTAMP '2026-10-07 00:00:00', 'COMPLETADO', 1960.00, 9104, 9103, 1176.00, 784.00),
+    ('ENV-2026-0049-T1', 'ENV-2026-0049', 1, 'CAMION', 'Rosario', 'Aeropuerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-23 00:00:00', TIMESTAMP '2026-09-24 00:00:00', TIMESTAMP '2026-09-24 00:00:00', 'COMPLETADO', 470.00, 9119, 9115, 282.00, 188.00),
+    ('ENV-2026-0049-T2', 'ENV-2026-0049', 2, 'AVION', 'Aeropuerto de Rosario', 'Lima', 'Argentina', 'Perú', TIMESTAMP '2026-09-25 00:00:00', TIMESTAMP '2026-09-25 00:00:00', TIMESTAMP '2026-09-26 00:00:00', TIMESTAMP '2026-09-26 00:00:00', 'COMPLETADO', 3275.00, 9121, 9118, 1965.00, 1310.00),
+    ('ENV-2026-0050-T1', 'ENV-2026-0050', 1, 'CAMION', 'Buenos Aires', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-09-30 00:00:00', TIMESTAMP '2026-09-30 00:00:00', TIMESTAMP '2026-10-01 00:00:00', TIMESTAMP '2026-10-01 00:00:00', 'COMPLETADO', 420.00, 9102, 9101, 252.00, 168.00),
+    ('ENV-2026-0050-T2', 'ENV-2026-0050', 2, 'BARCO', 'Puerto de Buenos Aires', 'Madrid', 'Argentina', 'España', TIMESTAMP '2026-10-02 00:00:00', TIMESTAMP '2026-10-02 00:00:00', TIMESTAMP '2026-10-20 00:00:00', TIMESTAMP '2026-10-22 00:00:00', 'COMPLETADO', 2500.00, 9104, 9103, 1500.00, 1000.00),
+    ('ENV-2026-0051-T1', 'ENV-2026-0051', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-10-07 00:00:00', TIMESTAMP '2026-10-07 00:00:00', TIMESTAMP '2026-10-08 00:00:00', TIMESTAMP '2026-10-08 00:00:00', 'COMPLETADO', 520.00, 9109, 9108, 312.00, 208.00),
+    ('ENV-2026-0051-T2', 'ENV-2026-0051', 2, 'BARCO', 'Puerto de Rosario', 'Rotterdam', 'Argentina', 'Países Bajos', TIMESTAMP '2026-10-09 00:00:00', TIMESTAMP '2026-10-09 00:00:00', TIMESTAMP '2026-10-31 00:00:00', TIMESTAMP '2026-10-31 00:00:00', 'COMPLETADO', 2375.00, 9111, 9110, 1425.00, 950.00),
+    ('ENV-2026-0052-T1', 'ENV-2026-0052', 1, 'CAMION', 'Córdoba', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-10-07 00:00:00', TIMESTAMP '2026-10-07 00:00:00', TIMESTAMP '2026-10-10 00:00:00', TIMESTAMP '2026-10-10 00:00:00', 'COMPLETADO', 770.00, 9121, 9117, 462.00, 308.00),
+    ('ENV-2026-0053-T1', 'ENV-2026-0053', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-16 00:00:00', TIMESTAMP '2026-10-16 00:00:00', 'COMPLETADO', 510.00, 9102, 9101, 306.00, 204.00),
+    ('ENV-2026-0053-T2', 'ENV-2026-0053', 2, 'BARCO', 'Puerto de Rosario', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-23 00:00:00', NULL, 'EN_CURSO', 1910.00, 9104, 9103, 1146.00, 764.00),
+    ('ENV-2026-0054-T1', 'ENV-2026-0054', 1, 'CAMION', 'Buenos Aires', 'Aeropuerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-14 00:00:00', TIMESTAMP '2026-10-15 00:00:00', TIMESTAMP '2026-10-15 00:00:00', 'COMPLETADO', 470.00, 9109, 9112, 282.00, 188.00),
+    ('ENV-2026-0054-T2', 'ENV-2026-0054', 2, 'AVION', 'Aeropuerto de Buenos Aires', 'Ciudad de México', 'Argentina', 'México', TIMESTAMP '2026-10-16 00:00:00', TIMESTAMP '2026-10-16 00:00:00', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-17 00:00:00', 'COMPLETADO', 3275.00, 9114, 9113, 1965.00, 1310.00),
+    ('ENV-2026-0055-T1', 'ENV-2026-0055', 1, 'CAMION', 'Mendoza', 'Puerto de Buenos Aires', 'Argentina', 'Argentina', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-17 00:00:00', TIMESTAMP '2026-10-19 00:00:00', TIMESTAMP '2026-10-19 00:00:00', 'COMPLETADO', 545.00, 9119, 9117, 327.00, 218.00),
+    ('ENV-2026-0055-T2', 'ENV-2026-0055', 2, 'BARCO', 'Puerto de Buenos Aires', 'Nueva York', 'Argentina', 'Estados Unidos', TIMESTAMP '2026-10-20 00:00:00', TIMESTAMP '2026-10-20 00:00:00', TIMESTAMP '2026-11-09 00:00:00', NULL, 'EN_CURSO', 2400.00, 9122, 9116, 1440.00, 960.00),
+    ('ENV-2026-0056-T1', 'ENV-2026-0056', 1, 'CAMION', 'Córdoba', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-10-18 00:00:00', TIMESTAMP '2026-10-18 00:00:00', TIMESTAMP '2026-10-19 00:00:00', TIMESTAMP '2026-10-19 00:00:00', 'COMPLETADO', 405.00, 9102, 9101, 243.00, 162.00),
+    ('ENV-2026-0056-T2', 'ENV-2026-0056', 2, 'BARCO', 'Puerto de Rosario', 'Lisboa', 'Argentina', 'Portugal', TIMESTAMP '2026-10-20 00:00:00', TIMESTAMP '2026-10-20 00:00:00', TIMESTAMP '2026-11-09 00:00:00', NULL, 'EN_CURSO', 2725.00, 9104, 9103, 1635.00, 1090.00),
+    ('ENV-2026-0057-T1', 'ENV-2026-0057', 1, 'CAMION', 'Rosario', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-10-21 00:00:00', TIMESTAMP '2026-10-21 00:00:00', TIMESTAMP '2026-10-23 00:00:00', TIMESTAMP '2026-10-23 00:00:00', 'COMPLETADO', 420.00, 9109, 9108, 252.00, 168.00),
+    ('ENV-2026-0057-T2', 'ENV-2026-0057', 2, 'BARCO', 'Puerto de Rosario', 'Santos', 'Argentina', 'Brasil', TIMESTAMP '2026-10-24 00:00:00', TIMESTAMP '2026-10-24 00:00:00', TIMESTAMP '2026-10-30 00:00:00', NULL, 'EN_CURSO', 2500.00, 9104, 9103, 1500.00, 1000.00),
+    ('ENV-2026-0058-T1', 'ENV-2026-0058', 1, 'CAMION', 'Tucumán', 'Puerto de Rosario', 'Argentina', 'Argentina', TIMESTAMP '2026-10-22 00:00:00', TIMESTAMP '2026-10-22 00:00:00', TIMESTAMP '2026-10-24 00:00:00', TIMESTAMP '2026-10-24 00:00:00', 'COMPLETADO', 445.00, 9109, 9108, 267.00, 178.00),
+    ('ENV-2026-0058-T2', 'ENV-2026-0058', 2, 'BARCO', 'Puerto de Rosario', 'Rotterdam', 'Argentina', 'Países Bajos', TIMESTAMP '2026-10-25 00:00:00', TIMESTAMP '2026-10-25 00:00:00', TIMESTAMP '2026-11-16 00:00:00', NULL, 'EN_CURSO', 2300.00, 9111, 9110, 1380.00, 920.00),
+    ('ENV-2026-0059-T1', 'ENV-2026-0059', 1, 'CAMION', 'Bahía Blanca', 'Puerto de Bahía Blanca', 'Argentina', 'Argentina', TIMESTAMP '2026-10-24 00:00:00', TIMESTAMP '2026-10-24 00:00:00', TIMESTAMP '2026-10-25 00:00:00', TIMESTAMP '2026-10-25 00:00:00', 'COMPLETADO', 495.00, 9109, 9112, 297.00, 198.00),
+    ('ENV-2026-0059-T2', 'ENV-2026-0059', 2, 'BARCO', 'Puerto de Bahía Blanca', 'Hamburgo', 'Argentina', 'Alemania', TIMESTAMP '2026-10-26 00:00:00', TIMESTAMP '2026-10-26 00:00:00', TIMESTAMP '2026-11-19 00:00:00', NULL, 'EN_CURSO', 2350.00, 9111, 9110, 1410.00, 940.00),
+    ('ENV-2026-0060-T1', 'ENV-2026-0060', 1, 'CAMION', 'Posadas', 'Asunción', 'Argentina', 'Paraguay', TIMESTAMP '2026-10-28 00:00:00', TIMESTAMP '2026-10-28 00:00:00', TIMESTAMP '2026-10-29 00:00:00', TIMESTAMP '2026-10-29 00:00:00', 'COMPLETADO', 425.00, 9120, 9115, 255.00, 170.00),
+    ('ENV-2026-0061-T1', 'ENV-2026-0061', 1, 'CAMION', 'Mendoza', 'Santiago', 'Argentina', 'Chile', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-03 00:00:00', TIMESTAMP '2026-11-06 00:00:00', NULL, 'EN_CURSO', 615.00, 9106, 9101, 369.00, 246.00);
 
 -- Los envíos EN_TRANSITO deben seguir en plazo cuando se carga la semilla: si su
 -- entrega planificada quedó a menos de 3 días de hoy, se corre (junto con la
 -- llegada estimada de sus tramos pendientes) hasta hoy + 3 días. Sin esto, con
 -- el paso del tiempo pasarían a "ya demorados" y cambiarían las predicciones.
--- TEST-HIST-022 (DEMORADO) no se toca: su atraso es deliberado.
+-- Los envíos DEMORADO no se tocan: su atraso es deliberado.
 WITH corrimiento AS (
     SELECT id_envio,
            ((CURRENT_DATE + 3) - fecha_entrega_planificada::date) * INTERVAL '1 day' AS dias
     FROM envio
-    WHERE id_envio LIKE 'TEST-HIST-%' AND estado = 'EN_TRANSITO'
+    WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061' AND estado = 'EN_TRANSITO'
       AND fecha_entrega_planificada::date < CURRENT_DATE + 3
 ), envios_corridos AS (
     UPDATE envio e SET fecha_entrega_planificada = e.fecha_entrega_planificada + c.dias
@@ -209,52 +420,6 @@ UPDATE tramo t SET fecha_llegada_estimada = t.fecha_llegada_estimada + c.dias
 FROM corrimiento c
 WHERE t.id_envio = c.id_envio AND t.fecha_llegada_real IS NULL;
 
--- Origen y destino de cada tramo, encadenados: el primero sale del origen del
--- envío, el último llega a su destino y los intermedios pasan por el puerto,
--- aeropuerto o estación correspondiente al cambio de medio de transporte.
--- La escala antes de un barco o avión queda en el país de origen; las demás, en
--- el país de destino.
-UPDATE tramo t
-SET origen = r.origen, destino = r.destino, origen_pais = r.origen_pais, destino_pais = r.destino_pais
-FROM (
-    SELECT id_tramo,
-           CASE WHEN orden = 1 THEN envio_origen
-                ELSE LAG(escala) OVER (PARTITION BY id_envio ORDER BY orden) END AS origen,
-           CASE WHEN orden = ultimo THEN envio_destino ELSE escala END AS destino,
-           CASE WHEN orden = 1 THEN envio_origen_pais
-                ELSE LAG(escala_pais) OVER (PARTITION BY id_envio ORDER BY orden) END AS origen_pais,
-           CASE WHEN orden = ultimo THEN envio_destino_pais ELSE escala_pais END AS destino_pais
-    FROM (
-        SELECT t.id_tramo, t.id_envio, t.orden, e.origen AS envio_origen, e.destino AS envio_destino,
-               e.origen_pais AS envio_origen_pais, e.destino_pais AS envio_destino_pais,
-               CASE WHEN LEAD(t.medio_transporte) OVER (PARTITION BY t.id_envio ORDER BY t.orden)
-                         IN ('BARCO', 'AVION') THEN e.origen_pais
-                    ELSE e.destino_pais END AS escala_pais,
-               MAX(t.orden) OVER (PARTITION BY t.id_envio) AS ultimo,
-               CASE LEAD(t.medio_transporte) OVER (PARTITION BY t.id_envio ORDER BY t.orden)
-                   WHEN 'BARCO' THEN 'Puerto de ' || puerto_origen
-                   WHEN 'AVION' THEN 'Aeropuerto de ' || e.origen
-                   ELSE CASE t.medio_transporte
-                            WHEN 'BARCO' THEN 'Puerto de ' || puerto_destino
-                            WHEN 'AVION' THEN 'Aeropuerto de ' || e.destino
-                            WHEN 'TREN' THEN 'Estacion de ' || e.destino
-                            ELSE 'Deposito de ' || e.destino
-                        END
-               END AS escala
-        FROM tramo t
-        JOIN envio e ON e.id_envio = t.id_envio
-        -- Ciudades sin puerto: se usa el puerto más cercano.
-        CROSS JOIN LATERAL (SELECT
-            CASE e.origen WHEN 'Cordoba' THEN 'Rosario' WHEN 'Mendoza' THEN 'Buenos Aires' ELSE e.origen END
-                AS puerto_origen,
-            CASE e.destino WHEN 'Madrid' THEN 'Valencia' WHEN 'Paris' THEN 'Le Havre'
-                           WHEN 'Santiago' THEN 'Valparaiso' ELSE e.destino END
-                AS puerto_destino) p
-        WHERE t.id_envio LIKE 'TEST-HIST-%'
-    ) base
-) r
-WHERE r.id_tramo = t.id_tramo;
-
 -- Efectos financieros, iguales a JdbcFinanzasRepository.registrarGeneracion:
 -- factura al cliente (DEBITO) y servicio contratado a cada tercero del tramo por
 -- su propio costo (CREDITO). Saldo positivo = a favor de la empresa.
@@ -262,7 +427,7 @@ WHERE r.id_tramo = t.id_tramo;
 INSERT INTO cuenta_corriente (id_cliente, id_tercero, tipo_cuenta, moneda, saldo, fecha_actualizacion)
 SELECT CASE WHEN r.rol = 'CLIENTE' THEN r.id_tercero END, r.id_tercero, r.rol, 'ARS', 0, CURRENT_TIMESTAMP
 FROM tercero_rol r
-WHERE r.id_tercero IN (9001, 9002, 9003, 9004, 9101, 9102, 9103, 9104, 9105, 9106, 9107)
+WHERE r.id_tercero IN (9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012, 9013, 9014, 9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109, 9110, 9111, 9112, 9113, 9114, 9115, 9116, 9117, 9118, 9119, 9120, 9121, 9122)
   AND NOT EXISTS (
       SELECT 1 FROM cuenta_corriente cc
       WHERE COALESCE(cc.id_tercero, cc.id_cliente) = r.id_tercero AND cc.tipo_cuenta = r.rol
@@ -272,13 +437,13 @@ INSERT INTO factura (id_cliente, id_tercero, tipo_factura, periodo, id_envio, fe
 SELECT e.id_cliente, e.id_cliente, 'EMITIDA', to_char(e.fecha_creacion, 'YYYY-MM'), e.id_envio,
        e.fecha_creacion, e.costo_total, 'Pendiente'
 FROM envio e
-WHERE e.id_envio LIKE 'TEST-HIST-%';
+WHERE e.id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
 
 INSERT INTO factura_detalle (id_factura, fecha_emision_factura, id_envio, concepto, cantidad, precio_unitario, subtotal)
 SELECT f.id_factura, f.fecha_emision, f.id_envio, 'Servicio logístico del envío ' || f.id_envio, 1,
        f.importe_total, f.importe_total
 FROM factura f
-WHERE f.id_envio LIKE 'TEST-HIST-%';
+WHERE f.id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
 
 INSERT INTO movimiento_cuenta (id_cuenta, fecha, tipo, concepto, importe, id_factura, id_envio, saldo_resultante)
 SELECT cc.id_cuenta, e.fecha_creacion, 'DEBITO', 'Factura del envío ' || e.id_envio,
@@ -286,7 +451,7 @@ SELECT cc.id_cuenta, e.fecha_creacion, 'DEBITO', 'Factura del envío ' || e.id_e
 FROM envio e
 JOIN factura f ON f.id_envio = e.id_envio
 JOIN cuenta_corriente cc ON COALESCE(cc.id_tercero, cc.id_cliente) = e.id_cliente AND cc.tipo_cuenta = 'CLIENTE'
-WHERE e.id_envio LIKE 'TEST-HIST-%';
+WHERE e.id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061';
 
 INSERT INTO movimiento_cuenta (id_cuenta, fecha, tipo, concepto, importe, id_envio, saldo_resultante)
 SELECT cc.id_cuenta, e.fecha_creacion, 'CREDITO', 'Servicio contratado: tramo ' || t.id_tramo,
@@ -296,7 +461,7 @@ JOIN envio e ON e.id_envio = t.id_envio
 JOIN cuenta_corriente cc
   ON (cc.id_tercero = t.id_proveedor AND cc.tipo_cuenta = 'PROVEEDOR')
   OR (cc.id_tercero = t.id_operador_logistico AND cc.tipo_cuenta = 'OPERADOR_LOGISTICO')
-WHERE e.id_envio LIKE 'TEST-HIST-%'
+WHERE e.id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061'
   AND CASE cc.tipo_cuenta WHEN 'PROVEEDOR' THEN t.costo_proveedor ELSE t.costo_operador END > 0;
 
 -- El saldo de cada cuenta afectada se recalcula a partir de todos sus
@@ -307,7 +472,7 @@ SET saldo = movimientos.total, fecha_actualizacion = CURRENT_TIMESTAMP
 FROM (
     SELECT id_cuenta, SUM(CASE WHEN tipo = 'DEBITO' THEN importe ELSE -importe END) AS total
     FROM movimiento_cuenta
-    WHERE id_cuenta IN (SELECT id_cuenta FROM movimiento_cuenta WHERE id_envio LIKE 'TEST-HIST-%')
+    WHERE id_cuenta IN (SELECT id_cuenta FROM movimiento_cuenta WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061')
     GROUP BY id_cuenta
 ) movimientos
 WHERE movimientos.id_cuenta = cc.id_cuenta;
@@ -322,6 +487,6 @@ FROM (
     FROM movimiento_cuenta
 ) acumulado
 WHERE acumulado.id_movimiento = mc.id_movimiento
-  AND mc.id_cuenta IN (SELECT id_cuenta FROM movimiento_cuenta WHERE id_envio LIKE 'TEST-HIST-%');
+  AND mc.id_cuenta IN (SELECT id_cuenta FROM movimiento_cuenta WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061');
 
 COMMIT;

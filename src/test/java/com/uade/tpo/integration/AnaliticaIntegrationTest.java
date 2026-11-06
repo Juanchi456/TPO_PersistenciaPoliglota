@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Valida los reportes de PostgreSQL contra los datos de scripts/seed-analitica.sql.
- * Se omite si el seed TEST-HIST-* no está cargado. Las aserciones usan cotas
+ * Se omite si los envíos históricos ENV-2026-0001 a 0061 no están cargados. Las aserciones usan cotas
  * mínimas para tolerar otros datos cargados desde la terminal.
  */
 @EnabledIfSystemProperty(named = "runIntegrationTests", matches = "true")
@@ -88,7 +88,7 @@ class AnaliticaIntegrationTest {
     @Test
     void tiemposPromedioPorRutaMuestranQueLisboaSiempreSeAtrasa() {
         TiempoPromedioEntrega lisboa = reportes.tiemposPromedioEntrega(HISTORICO, AgrupacionTiempo.RUTA).stream()
-                .filter(t -> t.grupo().equals("Cordoba (Argentina) -> Lisboa (Portugal)"))
+                .filter(t -> t.grupo().equals("Córdoba (Argentina) -> Lisboa (Portugal)"))
                 .findFirst().orElseThrow();
         assertTrue(lisboa.atrasados() >= 3);
         assertTrue(lisboa.demoraPromedioDias().signum() > 0);
@@ -139,7 +139,7 @@ class AnaliticaIntegrationTest {
     @Test
     void rankingDeRutasUbicaLisboaYSantosEnLosPrimerosPuestos() {
         List<RankingRutaIncidentes> ranking = analitica.rankingRutasPorIncidentes(HISTORICO, 2);
-        assertEquals(Set.of("Cordoba (Argentina) -> Lisboa (Portugal)", "Rosario (Argentina) -> Santos (Brasil)"),
+        assertEquals(Set.of("Córdoba (Argentina) -> Lisboa (Portugal)", "Rosario (Argentina) -> Santos (Brasil)"),
                 Set.copyOf(ranking.stream().map(RankingRutaIncidentes::ruta).toList()));
         assertTrue(ranking.get(0).incidentes().total() >= 5);
     }
@@ -148,12 +148,12 @@ class AnaliticaIntegrationTest {
     void anomaliasDetectanElPicoLeveQueLaReglaNoAlerta() {
         List<AnomaliaTemperatura> anomalias = analitica.anomaliasTemperatura(HISTORICO, 2.0, 5);
         AnomaliaTemperatura leve = anomalias.stream()
-                .filter(a -> "TEST-HIST-015".equals(a.lectura().idEnvio())).findFirst().orElseThrow();
+                .filter(a -> "ENV-2026-0014".equals(a.lectura().idEnvio())).findFirst().orElseThrow();
         assertEquals(7.5, leve.lectura().temperatura(), 0.001);
         assertFalse(leve.alertadaPorRegla(), "7,5 °C no supera la regla de 8 °C");
         assertEquals("REFRIGERADO", leve.tipoContenedor());
         assertEquals(9004, leve.envio().idCliente());
-        assertTrue(anomalias.stream().filter(a -> "TEST-HIST-022".equals(a.lectura().idEnvio()))
+        assertTrue(anomalias.stream().filter(a -> "ENV-2026-0053".equals(a.lectura().idEnvio()))
                 .allMatch(AnomaliaTemperatura::alertadaPorRegla));
     }
 
@@ -162,13 +162,13 @@ class AnaliticaIntegrationTest {
         List<ReporteEnvioFila> demorados9002 = reportes.reporteEnvios(
                 new FiltroEnvios(HISTORICO, "portugal", null, 9002, true, false));
         assertTrue(demorados9002.stream().map(f -> f.envio().idEnvio()).toList()
-                .containsAll(List.of("TEST-HIST-007", "TEST-HIST-008", "TEST-HIST-009")));
+                .containsAll(List.of("ENV-2026-0002", "ENV-2026-0019", "ENV-2026-0035")));
         assertTrue(demorados9002.stream().allMatch(f -> f.envio().demorado()));
 
         List<ReporteEnvioFila> abiertos9001 = reportes.reporteEnvios(
                 new FiltroEnvios(HISTORICO, null, null, 9001, false, true));
         ReporteEnvioFila demorado = abiertos9001.stream()
-                .filter(f -> f.envio().idEnvio().equals("TEST-HIST-022")).findFirst().orElseThrow();
+                .filter(f -> f.envio().idEnvio().equals("ENV-2026-0053")).findFirst().orElseThrow();
         assertEquals("DEMORADO", demorado.envio().estado());
         assertTrue(demorado.incidentes().sinResolver() >= 2);
     }
@@ -204,9 +204,9 @@ class AnaliticaIntegrationTest {
 
     private static boolean seedCargado() throws Exception {
         try (Connection c = DatabaseConnectionManager.getInstance().getPostgresConnection();
-             PreparedStatement s = c.prepareStatement("SELECT count(*) FROM envio WHERE id_envio LIKE 'TEST-HIST-%'");
+             PreparedStatement s = c.prepareStatement("SELECT count(*) FROM envio WHERE id_envio BETWEEN 'ENV-2026-0001' AND 'ENV-2026-0061'");
              ResultSet r = s.executeQuery()) {
-            return r.next() && r.getLong(1) >= 24;
+            return r.next() && r.getLong(1) >= 61;
         }
     }
 }

@@ -26,13 +26,13 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 @EnabledIfSystemProperty(named = "runIntegrationTests", matches = "true")
 class SesionIntegrationTest {
-    private static final String EMAIL = "empleado.test.2@logistica.local";
+    private static final String EMAIL = "carolina.medina@polilog.com.ar";
     private static final String CLAVE = "Demo-2026";
     private static SesionService service;
 
     @BeforeAll
     static void setUp() throws SQLException {
-        assumeTrue(contar("SELECT COUNT(*) FROM sesion WHERE id_sesion BETWEEN 9001 AND 9005") == 5,
+        assumeTrue(contar("SELECT COUNT(*) FROM sesion WHERE id_sesion BETWEEN 9001 AND 9010") == 10,
                 "Ejecutar scripts/seed-usuarios-sesiones.ps1 antes de esta prueba");
         service = new SesionService(new JdbcSesionRepository(), new JdbcUsuarioRepository());
     }
@@ -74,7 +74,7 @@ class SesionIntegrationTest {
     void credencialesInvalidasOUsuarioInactivoNoAbrenSesion() {
         assertThrows(IllegalArgumentException.class, () -> service.iniciarSesion(EMAIL, "incorrecta"));
         assertThrows(IllegalStateException.class,
-                () -> service.iniciarSesion("empleado.test.3@logistica.local", CLAVE));
+                () -> service.iniciarSesion("diego.sosa@polilog.com.ar", CLAVE));
         assertTrue(service.sesionesActivas().stream()
                 .noneMatch(s -> s.idUsuario() == 9203 || s.idUsuario() == 9204));
     }

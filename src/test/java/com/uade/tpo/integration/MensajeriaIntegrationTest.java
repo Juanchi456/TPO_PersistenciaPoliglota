@@ -26,8 +26,8 @@ class MensajeriaIntegrationTest {
     @BeforeAll
     static void setUp() {
         long demo = DatabaseConnectionManager.getInstance().getMongoDatabase().getCollection("Mensajes")
-                .countDocuments(Filters.regex("id_mensaje", "^TEST-MSG-"));
-        assumeTrue(demo >= 13, "Ejecutar scripts/seed-mensajes.ps1 antes de esta prueba");
+                .countDocuments(Filters.regex("id_mensaje", "^MSG-2026-"));
+        assumeTrue(demo >= 26, "Ejecutar scripts/seed-mensajes.ps1 antes de esta prueba");
         service = new MensajeriaService();
     }
 
@@ -41,8 +41,8 @@ class MensajeriaIntegrationTest {
     @Test
     void conversacionDeDemostracionConElCliente9002EstaEnOrdenYAlternaDirecciones() {
         List<MensajeChat> historial = service.conversacion(TipoParte.CLIENTE, 9002);
-        List<MensajeChat> demo = historial.stream().filter(m -> m.idMensaje().startsWith("TEST-MSG-")).toList();
-        assertEquals(List.of("TEST-MSG-001", "TEST-MSG-002", "TEST-MSG-003", "TEST-MSG-004"),
+        List<MensajeChat> demo = historial.stream().filter(m -> m.idMensaje().startsWith("MSG-2026-")).toList();
+        assertEquals(List.of("MSG-2026-0001", "MSG-2026-0002", "MSG-2026-0003", "MSG-2026-0004"),
                 demo.stream().map(MensajeChat::idMensaje).toList());
         assertEquals(Direccion.RECIBIDO, demo.get(0).direccion());
         assertEquals(Direccion.ENVIADO, demo.get(1).direccion());

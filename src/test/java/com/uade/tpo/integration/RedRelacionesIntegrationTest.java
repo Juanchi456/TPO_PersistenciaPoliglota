@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Valida la red de relaciones contra scripts/seed-analitica-neo4j.cypher.
- * Se omite si la proyección TEST-HIST-* no está cargada.
+ * Se omite si la proyección de los envíos históricos no está cargada.
  */
 @EnabledIfSystemProperty(named = "runIntegrationTests", matches = "true")
 class RedRelacionesIntegrationTest {
@@ -27,9 +27,9 @@ class RedRelacionesIntegrationTest {
     @BeforeAll
     static void setUp() {
         try (Session session = DatabaseConnectionManager.getInstance().getNeo4jDriver().session()) {
-            long envios = session.run("MATCH (e:Envio) WHERE e.id_envio STARTS WITH 'TEST-HIST-' RETURN count(e)")
+            long envios = session.run("MATCH (e:Envio) WHERE e.id_envio >= 'ENV-2026-0001' AND e.id_envio <= 'ENV-2026-0061' RETURN count(e)")
                     .single().get(0).asLong();
-            assumeTrue(envios >= 24, "Ejecutar scripts/seed-analitica.ps1 antes de esta prueba");
+            assumeTrue(envios >= 61, "Ejecutar scripts/seed-analitica.ps1 antes de esta prueba");
         }
         red = new RedRelacionesService();
     }
@@ -44,7 +44,7 @@ class RedRelacionesIntegrationTest {
         List<VinculoRed> terceros = red.tercerosDeCliente(9004, false);
         VinculoRed operador = buscar(terceros, 9106, RolTercero.OPERADOR_LOGISTICO);
         assertTrue(operador.envios() >= 5);
-        assertTrue(operador.idsEnvio().contains("TEST-HIST-014"));
+        assertTrue(operador.idsEnvio().contains("ENV-2026-0003"));
         assertNotNull(buscar(terceros, 9101, RolTercero.PROVEEDOR));
         assertEquals(RolTercero.OPERADOR_LOGISTICO, terceros.get(0).rol(), "operadores primero");
     }
@@ -53,8 +53,8 @@ class RedRelacionesIntegrationTest {
     void filtroDeCanceladosAfectaALosClientesDeLaAerolinea() {
         VinculoRed sinCancelados = buscar(red.clientesDeTercero(9105, false), 9003, RolTercero.PROVEEDOR);
         VinculoRed conCancelados = buscar(red.clientesDeTercero(9105, true), 9003, RolTercero.PROVEEDOR);
-        assertFalse(sinCancelados.idsEnvio().contains("TEST-HIST-024"));
-        assertTrue(conCancelados.idsEnvio().contains("TEST-HIST-024"));
+        assertFalse(sinCancelados.idsEnvio().contains("ENV-2026-0026"));
+        assertTrue(conCancelados.idsEnvio().contains("ENV-2026-0026"));
         assertEquals(sinCancelados.envios() + 1, conCancelados.envios());
     }
 
@@ -70,7 +70,7 @@ class RedRelacionesIntegrationTest {
     @Test
     void mapaIncluyeATodosLosClientesHistoricos() {
         var mapa = red.mapaPorCliente(false);
-        for (int cliente = 9001; cliente <= 9004; cliente++) {
+        for (int cliente = 9001; cliente <= 9014; cliente++) {
             String prefijo = cliente + " - ";
             assertTrue(mapa.keySet().stream().anyMatch(k -> k.startsWith(prefijo)), "falta el cliente " + cliente);
         }
