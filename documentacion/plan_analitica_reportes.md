@@ -246,7 +246,11 @@ Se calcula para envíos no entregados ni cancelados y se guarda en
      y tasa >= 50 %) y las predicciones guardadas cruzadas con el estado
      actual del envío en PostgreSQL.
 8. ~~**Reporte parametrizado facturable**: B1 con `solicitud_reporte`,
-   `Reportes`, factura y débito.~~ Completado el 2026-11-05:
+   `Reportes`, factura y débito.~~ **Retirado del alcance el 2026-11-06**: se
+   eliminaron las opciones de menú, el servicio, los repositorios y sus
+   pruebas. Las columnas de `solicitud_reporte` (G7) y las particiones 2027
+   (G8) quedan en el esquema sin uso. Lo que sigue describe la
+   implementación retirada, completada el 2026-11-05:
    `SolicitudReporteService`, `GeneradorReportesFacturables`,
    `JdbcSolicitudReporteRepository`, `MongoReporteRepository` y
    `JdbcFinanzasRepository.facturarReporte`.
@@ -260,7 +264,8 @@ Se calcula para envíos no entregados ni cancelados y se guarda en
    - Un reporte sin datos no se registra ni se factura.
    - La factura de un reporte no tiene `id_envio`; su detalle lleva el
      concepto con el ID de la solicitud.
-9. ~~**Pruebas**:~~ Hechas en cada paso (72 pruebas, todas en verde con
+9. ~~**Pruebas**:~~ Hechas en cada paso (72 pruebas en total tras
+   retirar los reportes facturables, todas en verde con
    `-DrunIntegrationTests=true`). Detalle original: unitarias de la fórmula de predicción, del z-score y de la
    combinación Mongo+PG (con mapas en memoria); integración opt-in
    (`-DrunIntegrationTests=true`) que valide cada reporte contra los seeds.

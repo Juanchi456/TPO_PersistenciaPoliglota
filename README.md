@@ -78,6 +78,24 @@ telemetría, eventos, incidentes, alertas, reportes y mensajería.
 
 El caso de uso se obtiene con `AbmMaestrosService.fromDatabase()`. Las bajas
 son lógicas (`estado = INACTIVO`) para preservar referencias históricas.
+
+### Sesiones activas
+
+`[3] ABM > [7] Sesiones activas` (`SesionService`, solo PostgreSQL, tabla
+`sesion`):
+
+- Alta: iniciar sesión con email y contraseña (SHA-256). Solo usuarios
+  `ACTIVO`, y como máximo una sesión `ACTIVA` por usuario (también lo garantiza
+  el índice único parcial `ux_sesion_activa_usuario`).
+- Listado de sesiones activas e historial por usuario, con su duración.
+- Baja: cerrar una sesión (`CERRADA`) o todas las de un usuario.
+- Modificación: expirar las sesiones abiertas hace más de N horas
+  (`EXPIRADA`, 8 h por defecto).
+- Dar de baja o desactivar un usuario cierra sus sesiones activas en la misma
+  transacción.
+
+Las fechas de inicio y fin las pone PostgreSQL (`LOCALTIMESTAMP`, en la zona
+horaria de la sesión JDBC).
 Cada operación que modifica PostgreSQL debe completarse antes de actualizar la
 proyección Neo4j, sin implementar una arquitectura de eventos.
 
@@ -177,6 +195,20 @@ La proyección es idempotente y crea los clientes, terceros, contenedores,
 sensores, envíos, tramos y relaciones `SOLICITA`, `USA`, `TIENE_SENSOR`,
 `TIENE_TRAMO`, `REALIZADO_POR` y `PROVISTO_POR`.
 
+### Usuarios y sesiones de demostración
+
+```powershell
+.\scripts\seed-usuarios-sesiones.ps1
+```
+
+Crea los usuarios 9201 (ADMINISTRADOR), 9202 y 9203 (EMPLEADO) y 9204
+(EMPLEADO inactivo), todos con la contraseña de prueba indicada en
+`seed-usuarios-sesiones.sql`, y las sesiones 9001-9005: dos activas (la 9002
+lleva 30 h abierta, para probar la expiración) y tres cerradas o expiradas.
+Es idempotente: restaura esas sesiones y cierra las que se hayan abierto desde
+la terminal para esos usuarios. Requiere el esquema actualizado
+(`migrate-postgres.ps1`).
+
 ### Conversaciones de demostración (mensajería)
 
 ```powershell
@@ -264,11 +296,9 @@ no duplica el registro. Neo4j se actualiza únicamente después de confirmar
 PostgreSQL. Las operaciones de consulta, pago y cierre están disponibles
 mediante `FinanzasService`.
 
-La solicitud de reportes facturables está en el menú financiero (`[6]` y `[7]`)
-y en el de Analítica (`[14]` y `[15]`): genera el reporte del cliente, lo guarda
-en MongoDB (`Reportes`), registra la solicitud en `solicitud_reporte` y emite
-la factura con su débito en la cuenta corriente. Tarifas fijas: operativo de
-envíos 150, gasto mensual 50 y predictivo de atrasos 200.
+La solicitud de reportes facturables se implementó y luego se retiró del
+alcance (2026-11-06). Las columnas agregadas a `solicitud_reporte` por
+`migrate-analitica.sql` se conservan sin uso.
 
 El plan de implementación del módulo de Monitoreo, IoT y Seguimiento está
 documentado en

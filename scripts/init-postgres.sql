@@ -425,3 +425,20 @@ FROM cliente c
 WHERE t.id_tercero = c.id_cliente
   AND (t.cuit IS DISTINCT FROM c.cuit OR t.razon_social IS DISTINCT FROM c.razon_social
        OR t.estado IS DISTINCT FROM c.estado);
+
+-- Sesiones: estados controlados y como máximo una sesión ACTIVA por usuario.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sesion_estado_ck') THEN
+        ALTER TABLE sesion ADD CONSTRAINT sesion_estado_ck
+            CHECK (estado IN ('ACTIVA', 'CERRADA', 'EXPIRADA'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sesion_fechas_ck') THEN
+        ALTER TABLE sesion ADD CONSTRAINT sesion_fechas_ck
+            CHECK ((estado = 'ACTIVA' AND fecha_fin IS NULL)
+                OR (estado <> 'ACTIVA' AND fecha_fin IS NOT NULL AND fecha_fin >= fecha_inicio));
+    END IF;
+END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_sesion_activa_usuario ON sesion(id_usuario) WHERE estado = 'ACTIVA';
+CREATE INDEX IF NOT EXISTS idx_sesion_usuario_inicio ON sesion(id_usuario, fecha_inicio DESC);

@@ -1,322 +1,46 @@
 # Contexto para retomar el trabajo
 
-Estoy desarrollando un proyecto académico de persistencia políglota para logística e IoT en:
-
-`C:\Proyectos UADE\TPO Ing Datos II`
-
-El proyecto utiliza:
-
-- PostgreSQL como fuente principal de verdad.
-- Neo4j como proyección de relaciones.
-- MongoDB para telemetría, eventos, alertas, incidentes, reportes y mensajería.
-- Java 21.
-- Maven Wrapper.
-- JUnit 5.
-- Docker para las bases de datos.
-- Última actualización de este contexto: 2026-11-04.
-
-## Documentación principal
-
-- `condiciones_necesarias_para_promocionar.md`
-  - Requisitos funcionales necesarios para promocionar.
-  - Actualmente conserva solamente los requisitos originales.
-
-- `flujo_generacion_envio.md`
-  - Documento separado con el flujo detallado de generación de envíos.
-  - Contiene preparación de contenedores, sensores, selección de cliente, tramos, operadores, proveedores, validaciones, persistencia, Neo4j, finanzas y ciclo de vida.
-
-- `README.md`
-  - Explica la arquitectura, fuentes de verdad, migraciones y ejecución de pruebas.
-
-## Estado funcional actual
-
-### ABM de maestros
-
-Implementado:
-
-- Clientes.
-- Proveedores.
-- Operadores logísticos.
-- Usuarios.
-
-Archivos principales:
-
-- `AbmMaestrosService.java`
-- `MenuPrincipal.java`
-
-Reglas:
-
-- PostgreSQL guarda los datos principales.
-- Clientes, proveedores y operadores se proyectan en Neo4j.
-- Usuarios solamente permanecen en PostgreSQL.
-- Las bajas son lógicas.
-- Los usuarios usan hash SHA-256 para la contraseña.
-
-### ABM de contenedores
-
-Implementado como módulo separado del ABM de envíos.
-
-El contenedor se crea y administra independientemente:
-
-- Alta.
-- Listado.
-- Modificación.
-- Baja lógica.
-- Asociación de sensores.
-- Modificación de sensores asociados.
-- Proyección independiente en Neo4j.
-
-Archivos principales:
-
-- `AbmContenedoresService.java`
-- `ContenedorAggregate.java`
-- `ContenedorRepository.java`
-- `JdbcContenedorRepository.java`
-- `Neo4jContainerProjectionRepository.java`
-- `Neo4jContainerProjectionRepositoryImpl.java`
-
-### Generación y ABM de envíos
-
-La generación del envío está encapsulada en el caso de uso
-`GenerarEnvioService`. El ABM conserva la consulta, modificación y baja
-lógica de envíos.
-
-Al generar un envío:
-
-1. Se selecciona un cliente activo.
-2. Se cargan los datos generales del envío.
-3. Se seleccionan contenedores existentes.
-4. Se crean las relaciones `envio_contenedor`.
-5. Se cargan los tramos.
-6. Se asignan proveedores y operadores logísticos a los tramos.
-7. Se valida el agregado.
-8. Se persiste en PostgreSQL.
-9. Se confirma la transacción de PostgreSQL, incluyendo finanzas.
-10. Se proyecta en Neo4j.
-
-La terminal utiliza explícitamente `GenerarEnvioService` para el alta. La
-operación persiste primero el agregado y sus efectos financieros en
-PostgreSQL, confirma la transacción y luego actualiza la proyección de Neo4j.
-
-Para probar el flujo desde la terminal se puede cargar el conjunto
-reproducible de datos de `scripts/seed-envio-prueba.sql`. El script crea tres
-clientes, dos proveedores, dos operadores, tres contenedores con sensores,
-seis tramos y los envíos `TEST-ENV-001`, `TEST-ENV-002` y `TEST-ENV-003`.
-También carga las facturas, cuentas corrientes, débitos, un pago de prueba y
-su crédito para validar el circuito financiero.
-
-Las fechas ingresadas por la terminal utilizan el formato `AAAA-MM-DD`. Ante
-un error de formato o de validación, se informa el problema y se ofrece
-reintentar la operación sin salir de la aplicación.
-
-Importante:
-
-- El ABM de envíos no crea contenedores.
-- El ABM de envíos no crea sensores.
-- El ABM de envíos no modifica sensores.
-- Los sensores pertenecen al contenedor.
-- Los contenedores deben existir previamente.
-
-Archivos principales:
-
-- `AbmEnviosService.java`
-- `EnvioAggregate.java`
-- `EnvioRepository.java`
-- `JdbcEnvioRepository.java`
-- `Neo4jShipmentProjectionRepository.java`
-- `Neo4jShipmentProjectionRepositoryImpl.java`
-
-## Modelo conceptual actual
-
-```text
-Cliente
-   |
-   | SOLICITA
-   v
-Envío
-   |
-   | USA
-   v
-Contenedor
-   |
-   | TIENE_SENSOR
-   v
-Sensor
-```
-
-Además:
-
-```text
-Envío
-   |
-   | TIENE_TRAMO
-   v
-Tramo
-   | \
-   |  \
-   |   +-- REALIZADO_POR --> Operador logístico
-   |
-   +------ PROVISTO_POR --> Proveedor
-```
-
-En Neo4j, proveedores y operadores se representan como:
-
-```text
-(:Tercero)
-```
-
-Y se distinguen por sus roles en PostgreSQL y por las relaciones que tienen con los tramos.
-
-## Diferencia entre operador y proveedor
-
-- Operador logístico:
-  - Coordina o administra la operación.
-  - Supervisa tramos.
-  - Gestiona demoras, incidentes y seguimiento.
-  - Puede coordinar a otros proveedores.
-
-- Proveedor:
-  - Presta un servicio concreto.
-  - Puede ser transportista terrestre, naviera, aerolínea, depósito, proveedor aduanero o proveedor de entrega final.
-  - Genera un costo u obligación de pago.
-
-En PostgreSQL:
-
-```text
-tercero
-tercero_rol
-```
-
-En cada tramo:
-
-```text
-id_operador_logistico
-id_proveedor
-```
-
-## Catálogos acotados implementados
-
-Para reducir el alcance y evitar carga libre de valores categóricos, se agregaron enums.
-
-### Contenedores
-
-`TipoContenedor.java`
-
-Valores:
-
-```text
-DRY
-SECO
-REFRIGERADO
-TANQUE
-```
-
-`EstadoContenedor.java`
-
-Valores:
-
-```text
-ACTIVO
-INACTIVO
-ASIGNADO
-EN_TRANSITO
-EN_PUERTO
-```
-
-### Sensores
-
-`TipoSensor.java`
-
-Valores:
-
-```text
-TEMP
-TEMPERATURA
-HUMEDAD
-GPS
-```
-
-`EstadoSensor.java`
-
-Valores:
-
-```text
-ACTIVO
-INACTIVO
-ALERTA
-ERROR
-```
-
-### Envíos
-
-`EstadoEnvio.java`
-
-Valores:
-
-```text
-PENDIENTE
-PREPARANDO
-EN_TRANSITO
-DEMORADO
-ENTREGADO
-CANCELADO
-```
-
-`PrioridadEnvio.java`
-
-Valores:
-
-```text
-NORMAL
-ALTA
-URGENTE
-```
-
-### Tramos
-
-`MedioTransporte.java`
-
-Valores:
-
-```text
-CAMION
-BARCO
-AVION
-TREN
-```
-
-### Maestros
-
-`Estado.java`
-
-Valores:
-
-```text
-ACTIVO
-INACTIVO
-```
-
-`TipoPersona.java`
-
-Valores:
-
-```text
-FISICA
-JURIDICA
-```
-
-Estos catálogos se usan tanto en la terminal como en los servicios para evitar que se puedan ingresar valores inválidos por otra vía.
-
-## Terminal
-
-El menú principal se encuentra en `MenuPrincipal.java`.
-
-Actualmente contiene:
+Proyecto académico de persistencia políglota para logística e IoT, con
+interfaz de terminal, en `C:\Proyectos UADE\TPO Ing Datos II`.
+
+Última actualización: 2026-11-05.
+
+## Reglas del proyecto (ver `AGENTS.md`)
+
+- Todo se resuelve desde la terminal (`MenuPrincipal.java`).
+- Sin arquitectura de eventos ni manejo de idempotencia ni sagas: cuando una
+  operación usa varios motores, se ejecutan uno tras otro y se combinan en
+  memoria.
+- Debe cumplir cada requisito de `condiciones_necesarias_para_promocionar.md`.
+- Si se detecta una falla de diseño, se comunica (se registran como G1..G20 en
+  `plan_analitica_reportes.md`).
+- No imprimir ni copiar credenciales del `.env`.
+
+## Tecnología
+
+- PostgreSQL: fuente de verdad (maestros, envíos, tramos, finanzas, reglas).
+- Neo4j: proyección de relaciones (clientes, terceros, envíos, tramos,
+  contenedores, sensores).
+- MongoDB: lecturas IoT, alertas, incidentes, predicciones, reportes y mensajes.
+- Java 21, Maven Wrapper, JUnit 5, Docker (contenedores `postgres_relacional`,
+  `mongodb_nosql`, `neo4j_nosql`). Docker Desktop está en
+  `%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`.
+
+## Documentación
+
+- `condiciones_necesarias_para_promocionar.md`: requisitos y, por sección, su
+  estado de implementación (tablas de las secciones 4 y 5).
+- `plan_analitica_reportes.md`: plan de Analítica, Reportes y Predicciones,
+  fórmulas, decisiones y fallas de diseño G1..G20.
+- `flujo_generacion_envio.md`: flujo detallado de alta de envíos.
+- `README.md`: arquitectura, migraciones, seeds y pruebas.
+
+## Menú principal
 
 ```text
 [1] Verificar conectividad
 [2] Ver configuracion
-[3] ABM de clientes, proveedores, operadores y usuarios
+[3] ABM de clientes, proveedores, operadores, usuarios y sesiones
 [4] Cuentas corrientes, facturacion y finanzas
 [5] Monitoreo e IoT
 [6] Analitica, reportes y predicciones
@@ -324,247 +48,62 @@ Actualmente contiene:
 [0] Salir
 ```
 
-Dentro de ABM:
+Todos los submenús se repiten hasta elegir `[0]` y muestran los errores sin
+salir del menú (los ABM usan `repetirCrud`). Los valores categóricos se eligen
+de listas numeradas (enums). Fechas en formato `AAAA-MM-DD`.
 
-```text
-[1] Clientes
-[2] Proveedores
-[3] Operadores logísticos
-[4] Usuarios
-[5] Contenedores (sensores)
-[6] Envíos (asignación y tramos)
-[0] Volver
-```
+## Estado por sección de requisitos
 
-Al crear o modificar datos categóricos, se presentan opciones numeradas en vez de pedir texto libre.
+### 1. Gestión y configuración (ABM)
 
-## Flujo documentado de generación de envíos
+- Clientes, proveedores, operadores logísticos y usuarios
+  (`AbmMaestrosService`). Bajas lógicas; clientes y terceros se proyectan en
+  Neo4j; usuarios solo en PostgreSQL con hash SHA-256.
+- Contenedores con sus sensores (`AbmContenedoresService`), separado del ABM de
+  envíos. Cada contenedor debe tener un sensor GPS.
+- Envíos: alta con `GenerarEnvioService` (cliente, contenedores existentes,
+  tramos con operador y proveedor, finanzas en la misma transacción de
+  PostgreSQL y luego proyección en Neo4j); modificación y baja lógica en
+  `AbmEnviosService`. Al pasar a `ENTREGADO` o `CANCELADO` se cierra
+  `envio_contenedor.fecha_desasignacion`.
+- Reglas de monitoreo (ABM en `[5] Monitoreo e IoT > [2]`).
+- Sesiones activas (`[3] > [7]`, `SesionService`, `JdbcSesionRepository`, solo
+  PostgreSQL): alta = iniciar sesión con email y contraseña (solo usuarios
+  `ACTIVO`); listar activas e historial por usuario; baja = cerrar una sesión o
+  todas las de un usuario; modificación = expirar las abiertas hace más de N
+  horas. Estados `ACTIVA`, `CERRADA`, `EXPIRADA` (`EstadoSesion`, CHECK en la
+  base). Como máximo una sesión activa por usuario (índice único parcial
+  `ux_sesion_activa_usuario`). La baja o desactivación de un usuario cierra sus
+  sesiones en la misma transacción. Las fechas las pone PostgreSQL
+  (`LOCALTIMESTAMP` en la zona de la sesión JDBC).
 
-El flujo completo está en `flujo_generacion_envio.md`.
+### 2. Cuentas corrientes, facturación y finanzas
 
-Resumen:
+Menú `[4]`: listar cuentas, cuenta propia (obligaciones con terceros),
+movimientos, registrar pago a proveedor u operador, cierre mensual de
+proveedores. El alta de un envío emite factura al cliente y debita al cliente,
+al proveedor y al operador de cada tramo.
 
-```text
-1. Crear o verificar contenedor desde su ABM.
-2. Crear o asociar sensores al contenedor.
-3. Seleccionar cliente activo.
-4. Cargar datos generales del envío.
-5. Seleccionar contenedores existentes.
-6. Verificar sensores y compatibilidad.
-7. Crear relaciones envio_contenedor.
-8. Definir tramos ordenados.
-9. Asignar operadores logísticos.
-10. Asignar proveedores.
-11. Validar operación completa.
-12. Persistir envío en PostgreSQL.
-13. Persistir asignaciones y tramos.
-14. Confirmar transacción.
-15. Proyectar relaciones en Neo4j.
-16. Generar factura al cliente dentro de la transacción relacional.
-17. Actualizar cuentas corrientes y obligaciones.
-18. Registrar pagos como créditos cuando corresponda.
-19. Iniciar seguimiento.
-```
+- La **solicitud de reportes facturables** se implementó y se **retiró del
+  alcance el 2026-11-06** a pedido del usuario (servicio, menús y pruebas
+  eliminados). Quedan sin uso las columnas `id_cliente`, `costo`, `id_factura`,
+  `fecha_emision_factura` de `solicitud_reporte`.
 
-## Persistencia
+### 3. Monitoreo, IoT y seguimiento
 
-PostgreSQL contiene, entre otras, estas tablas:
+Menú `[5]`: simular lecturas, ABM de reglas, procesar alertas e incidentes,
+alertas activas, gestionar incidentes, consultas por contenedor (sensores,
+lecturas, alertas, incidentes, posiciones GPS), limpieza `DEBUG`.
 
-```text
-tercero
-tercero_rol
-cliente
-usuario
-envio
-contenedor
-sensor
-envio_contenedor
-contenedor_sensor
-tramo
-vehiculo
-tramo_vehiculo
-regla_monitoreo
-sensor_estado_historial
-movimiento_cuenta
-factura
-factura_detalle
-pago
-cierre_mensual_proveedor
-solicitud_reporte
-```
+- Lecturas en `LecturasIoT` con GeoJSON `Point`; `id_envio` se resuelve por
+  fecha en `envio_contenedor`.
+- Alertas idempotentes por lectura y regla; incidente si la severidad es
+  `ALTA` o `CRITICA`. Estados de incidente: `ABIERTO`, `EN_TRATAMIENTO`,
+  `RESUELTO`, `CERRADO`.
 
-El script de esquema está en:
+### 4. Analítica, reportes y predicciones
 
-`scripts/init-postgres.sql`
-
-La opción financiera de cierre mensual solicita un período y muestra cuánto se
-debe a cada proveedor en ese período, con sus débitos, créditos y saldo
-pendiente, además del total a pagar a proveedores.
-
-Para actualizar un volumen PostgreSQL existente:
-
-```powershell
-.\scripts\migrate-postgres.ps1
-```
-
-Después de actualizar el modelo de cierres, ejecutar también:
-
-```powershell
-.\scripts\migrate-finanzas-cierre-proveedores.ps1
-```
-
-Para preparar el modelo de Analítica, Reportes y Predicciones (particiones
-2027 de facturas y pagos, columnas de facturación en `solicitud_reporte`,
-prioridades fuera de catálogo, cierre de asignaciones de contenedores de
-envíos terminados y reparación de terceros de clientes):
-
-```powershell
-.\scripts\migrate-analitica.ps1
-```
-
-En Neo4j, `scripts/init-neo4j.cypher` ya no crea un grafo de demostración y
-elimina el que crearon versiones anteriores; el servicio `neo4j-init` lo
-aplica en cada `docker compose up`.
-
-## Pruebas existentes
-
-Pruebas unitarias de maestros:
-
-`AbmMaestrosServiceTest.java`
-
-Pruebas unitarias de envíos:
-
-`AbmEnviosServiceTest.java`
-
-Pruebas de integración de maestros:
-
-`AbmMaestrosIntegrationTest.java`
-
-Pruebas de integración de envíos:
-
-`AbmEnviosIntegrationTest.java`
-
-Suite normal:
-
-```powershell
-.\mvnw.cmd test
-```
-
-La suite normal no requiere Docker para las pruebas unitarias. Las pruebas de integración se omiten mediante `@EnabledIfSystemProperty`.
-
-Suite completa con PostgreSQL y Neo4j:
-
-```powershell
-.\mvnw.cmd -DrunIntegrationTests=true test
-```
-
-## Última validación
-
-Las últimas validaciones realizadas el 2026-11-03 fueron:
-
-```powershell
-.\mvnw.cmd test
-```
-
-Terminó correctamente:
-
-- 19 pruebas procesadas.
-- 14 ejecutadas exitosamente.
-- 5 pruebas de integración omitidas por ser opt-in.
-- 0 fallos.
-- 0 errores.
-
-También se verificó:
-
-- `.\mvnw.cmd -DskipTests compile`: compilación exitosa.
-- `git diff --check`: sin errores de formato.
-- Seed PostgreSQL ejecutado dos veces sin duplicar facturas ni pagos.
-- Neo4j con 3 envíos, 3 relaciones `SOLICITA`, 3 `USA`, 6
-  `TIENE_TRAMO`, 6 `REALIZADO_POR` y 6 `PROVISTO_POR`.
-- Neo4j con 3 relaciones `TIENE_SENSOR`.
-
-## Seeds reproducibles
-
-El seed relacional se encuentra en:
-
-```text
-scripts/seed-envio-prueba.sql
-```
-
-Carga los datos `TEST-*` en PostgreSQL: tres clientes, dos proveedores, dos
-operadores, tres contenedores, tres sensores, tres envíos, seis tramos,
-facturas, cuentas corrientes, movimientos y un pago de prueba.
-
-La proyección equivalente para Neo4j se encuentra en:
-
-```text
-scripts/seed-envio-prueba-neo4j.cypher
-```
-
-Es idempotente para los datos de prueba, elimina previamente los envíos y
-tramos `TEST-*` de Neo4j y vuelve a crear los nodos y relaciones operativas.
-Ambos seeds se cargan con:
-
-```powershell
-.\scripts\seed-envio-prueba.ps1
-```
-
-Los datos históricos para analítica (`TEST-HIST-*`, 24 envíos en
-PostgreSQL, Neo4j y MongoDB) se cargan con:
-
-```powershell
-.\scripts\seed-analitica.ps1
-```
-
-Los scripts `.ps1` copian los archivos con `docker cp`, porque canalizar
-`Get-Content` hacia `docker exec` corrompía acentos y eñes.
-
-## Estado final del módulo Monitoreo, IoT y Seguimiento
-
-Durante esta etapa se implementó y validó:
-
-1. Estados canónicos de sensores: `ACTIVO`, `INACTIVO`, `ALERTA` y `ERROR`.
-2. Validación de al menos un sensor GPS por contenedor.
-3. Simulación desde terminal de una cantidad configurable de rondas para los
-   sensores activos de contenedores activos.
-4. Persistencia de lecturas en MongoDB, con temperatura, humedad, vibración,
-   batería y posición GeoJSON `Point`.
-5. ABM de reglas en PostgreSQL, incluyendo operadores, severidad, estado y
-   vigencia.
-6. Reglas de prueba idempotentes en `init-postgres.sql` y migración para bases
-   existentes mediante `scripts/migrate-reglas-prueba.ps1`.
-7. Evaluación de lecturas contra reglas activas y vigentes.
-8. Alertas idempotentes y generación de incidentes para severidad `ALTA` o
-   `CRITICA`.
-9. Listado global de alertas activas.
-10. Gestión de incidentes abiertos con estados `ABIERTO`,
-    `EN_TRATAMIENTO`, `RESUELTO` y `CERRADO`.
-11. Consultas jerárquicas por contenedor: sensores, lecturas, alertas,
-    incidentes y posiciones GPS.
-12. Resolución temporal de `id_envio` para cada lectura mediante la relación
-    histórica `envio_contenedor`, sin duplicar cliente, país o ruta en MongoDB.
-13. Opción explícitamente marcada como `DEBUG` para limpiar lecturas, alertas e
-    incidentes, sin modificar reglas, contenedores ni sensores.
-14. Unificación de fechas de simulación y reglas en UTC para evitar errores de
-    vigencia.
-
-El flujo de datos queda:
-
-```text
-lectura MongoDB
-  -> id_contenedor / id_sensor / id_envio
-      -> PostgreSQL: envio_contenedor
-          -> envio: cliente, países, fechas y tramos
-              -> cliente, operador y proveedor
-```
-
-Esto deja preparada la base para consultas cross-db complejas sin duplicar toda
-la información relacional en MongoDB. La implementación de reportes, analítica
-agregada y predicciones queda deliberadamente postergada.
-
-## Analítica, Reportes y Predicciones
-
-Plan detallado en `plan_analitica_reportes.md`. Menú principal `[6]`:
+Menú `[6]`. Todas las opciones aceptan un período opcional.
 
 ```text
 ANALISIS
@@ -582,76 +121,161 @@ REPORTES
 [11] Promedio de incidentes por pais / estado / cliente      (PostgreSQL + MongoDB)
 [12] Costos por tipo de transporte                           (PostgreSQL)
 [13] Gasto mensual por cliente                               (PostgreSQL)
-REPORTES FACTURABLES
-[14] Solicitar reporte facturable a un cliente               (PostgreSQL + MongoDB)
-[15] Solicitudes y reportes generados                        (PostgreSQL + MongoDB)
 ```
 
-Todos aceptan un período opcional. Los reportes cross-db consultan un motor
-después del otro y combinan en memoria (sin eventos). Archivos principales:
-`AnaliticaService.java`, `ReportesService.java`, `JdbcAnaliticaRepository.java`,
-`MongoTelemetriaAnaliticaRepository.java`, `RedRelacionesService.java`,
-`Neo4jRedRelacionesRepositoryImpl.java`, `PrediccionService.java`,
-`MongoPrediccionRepository.java`, `SolicitudReporteService.java`,
-`GeneradorReportesFacturables.java`, `JdbcSolicitudReporteRepository.java`,
-`MongoReporteRepository.java` y los DTOs de `model/dto/analitica`.
-Pruebas unitarias (con repositorios falsos): `AnaliticaReportesServiceTest`,
-`AnaliticaCrossDbServiceTest`, `RedRelacionesServiceTest`,
-`PrediccionServiceTest` y `SolicitudReporteServiceTest`. Pruebas de integración (requieren
-`seed-analitica.ps1`): `AnaliticaIntegrationTest`,
-`RedRelacionesIntegrationTest`, `PrediccionIntegrationTest` y
-`SolicitudReporteIntegrationTest` (revierte la factura que crea).
+Definiciones acordadas:
 
-El reporte facturable sigue el orden: generación (solo lecturas) ->
-`solicitud_reporte` PENDIENTE (PostgreSQL) -> documento en `Reportes`
-(MongoDB) -> factura, débito y solicitud GENERADO en una transacción de
-PostgreSQL. Si MongoDB o la facturación fallan, la solicitud queda en ERROR.
-Un reporte sin datos no se registra ni se factura.
+- **Ruta** = `origen (pais) -> destino (pais)` del envío (los tramos no tienen
+  origen ni destino propios).
+- **Incidente sin resolver** = `ABIERTO` o `EN_TRATAMIENTO`; **grave** =
+  severidad `ALTA` o `CRITICA`.
+- **Demorado** = estado `DEMORADO`, entregado después de lo planificado o
+  activo con la entrega planificada vencida (se informan los días de atraso).
+- **Estado** en el promedio de incidentes = estado del envío.
+- **Anomalía de temperatura** = |z| >= umbral (2 por defecto) respecto de la
+  media y el desvío de cada sensor en el período (`$setWindowFields` en
+  MongoDB); se cruza con `Alertas` para mostrar lo que las reglas fijas no
+  detectaron.
+- **Desempeño**: un tramo está a tiempo si llega antes o en la fecha estimada;
+  cada incidente se atribuye al tramo de su envío cuya ventana real
+  `[salida, llegada]` contiene la fecha del incidente, y cuenta para su
+  operador y su proveedor.
+- **Predicción fija `FIJO-v1`**:
+  `probabilidad = 0,7 x tasa histórica de atraso + 0,3 x riesgo operativo`.
+  Tasa por cliente y país (o solo país si el cliente tiene menos de 2
+  entregas); riesgo operativo 0,2 por incidente sin resolver (máx. 1); envío ya
+  demorado = 1. Niveles: BAJO < 0,30 <= MEDIO < 0,60 <= ALTO. Se guarda una
+  predicción por envío en `PrediccionesRiesgo`.
 
-## Mensajería
+Código: `AnaliticaService`, `ReportesService`, `RedRelacionesService`,
+`PrediccionService`; repositorios `JdbcAnaliticaRepository`,
+`MongoTelemetriaAnaliticaRepository`, `Neo4jRedRelacionesRepositoryImpl`,
+`MongoPrediccionRepository`; DTOs en `model/dto/analitica`; tablas de terminal
+con `ConsoleUtils.printTable`.
 
-Menú principal `[7]`. `MensajeriaService` valida la parte en PostgreSQL
-(cliente, proveedor u operador activo, según su rol) y guarda o lee los
-mensajes en MongoDB (`Mensajes`, con `tipo_parte`, `id_parte`, `direccion`
-`ENVIADO`/`RECIBIDO`, `texto` y `fecha` UTC). El nombre de la parte no se
-duplica en MongoDB. Los mensajes que escribe el usuario son `ENVIADO`; los
-`RECIBIDO` solo existen en las conversaciones fijas de
-`scripts/seed-mensajes-mongodb.js` (cargar con `.\scripts\seed-mensajes.ps1`).
-Pruebas: `MensajeriaServiceTest` y `MensajeriaIntegrationTest`.
+### 5. Comunicación (mensajería)
 
-## Pendientes o posibles mejoras
+Menú `[7]`: `[1]` conversaciones existentes con su último mensaje; `[2]` elegir
+tipo de parte e ID, ver el historial y escribir mensajes (vacío = volver).
 
-1. Implementar Analítica, Reportes y Predicciones según
-   `plan_analitica_reportes.md` (pasos 1 a 8 completados al 2026-11-05). Deberá combinar MongoDB con
-   PostgreSQL para obtener métricas por cliente, país, estado, envío, ruta,
-   sensor y contenedor.
-2. ~~Completar mensajería con clientes, proveedores y operadores.~~ Implementada.
-3. Completar sesiones activas e historial de estados de envíos.
-4. Agregar validación de disponibilidad de contenedores para impedir asignar un
-   contenedor a dos envíos activos.
-5. Agregar pruebas específicas para reglas, alertas, idempotencia, incidentes,
-   cambio de estados, resolución temporal de envíos y GPS.
-6. Agregar catálogos cerrados para estados y tipos documentales que todavía no
-   estén normalizados.
-7. Verificar y ampliar las proyecciones Neo4j cuando cambien relaciones.
+- Sin respuestas automáticas: lo que escribe el usuario se guarda como
+  `ENVIADO`. Los mensajes `RECIBIDO` solo existen en las conversaciones fijas
+  del seed.
+- `MensajeriaService` valida en PostgreSQL que la parte exista con ese rol y
+  esté activa; los mensajes van a MongoDB `Mensajes` (`tipo_parte`,
+  `id_parte`, `direccion`, `texto`, `fecha` UTC), sin duplicar el nombre.
+- Código: `MensajeriaService`, `MongoMensajeRepository`, DTOs en
+  `model/dto/mensajeria`.
 
-## Instrucción para continuar
+## Modelo de datos (resumen)
 
-Al retomar el trabajo:
+```text
+Neo4j:
+(:Cliente)-[:SOLICITA]->(:Envio)-[:USA]->(:Contenedor)-[:TIENE_SENSOR]->(:Sensor)
+(:Envio)-[:TIENE_TRAMO {orden}]->(:Tramo)-[:REALIZADO_POR]->(:Tercero)   operador
+                                         -[:PROVISTO_POR]->(:Tercero)    proveedor
+```
 
-1. Revisar primero `flujo_generacion_envio.md`.
-2. Revisar `README.md`.
-3. Ejecutar:
+PostgreSQL: `cliente`, `tercero`, `tercero_rol`, `usuario`, `rol`, `sesion`,
+`envio`, `envio_contenedor`, `contenedor`, `contenedor_sensor`, `sensor`,
+`sensor_estado_historial`, `tramo`, `regla_monitoreo`, `cuenta_corriente`,
+`movimiento_cuenta`, `factura` y `pago` (particionadas 2026 y 2027),
+`factura_detalle`, `cierre_mensual_proveedor`, `solicitud_reporte`.
+
+MongoDB: `LecturasIoT`, `Alertas`, `Incidentes`, `PrediccionesRiesgo`,
+`Mensajes`, `Reportes` (sin uso tras el retiro de los facturables). Las clases
+legadas `Mensaje`, `PrediccionRiesgo`, `ReporteRutaIncidentesDTO` y la colección
+`Chats` no se usan.
+
+Catálogos (enums): `TipoContenedor`, `EstadoContenedor`, `TipoSensor`,
+`EstadoSensor`, `EstadoEnvio` (`PENDIENTE`, `PREPARANDO`, `EN_TRANSITO`,
+`DEMORADO`, `ENTREGADO`, `CANCELADO`), `PrioridadEnvio` (`NORMAL`, `ALTA`,
+`URGENTE`), `MedioTransporte` (`CAMION`, `BARCO`, `AVION`, `TREN`), `Estado`,
+`TipoPersona`.
+
+## Scripts
+
+Migraciones (idempotentes):
 
 ```powershell
-Set-Location 'C:\Proyectos UADE\TPO Ing Datos II'
-.\mvnw.cmd test
+.\scripts\migrate-postgres.ps1        # aplica init-postgres.sql completo
+.\scripts\migrate-analitica.ps1       # particiones 2027, solicitud_reporte, reparaciones
 ```
 
-4. No mezclar nuevamente la administración de sensores y contenedores dentro del ABM de envíos.
-5. Mantener PostgreSQL como fuente de verdad.
-6. Mantener Neo4j como proyección.
-7. No imprimir ni copiar credenciales del archivo `.env`.
-8. Antes de cambiar la lógica de negocio, revisar la documentación funcional y confirmar si el cambio afecta el alcance del proyecto.
-9. La solicitud de reportes facturables está implementada en
-   `SolicitudReporteService` (menú Analítica `[14]`/`[15]` y Finanzas `[6]`/`[7]`).
+`init-neo4j.cypher` (ejecutado por `neo4j-init` en cada `docker compose up`)
+solo crea constraints e índices y limpia el grafo de demostración antiguo.
+
+Seeds, en este orden:
+
+```powershell
+.\scripts\seed-envio-prueba.ps1   # TEST-ENV-001..003, clientes 9001-9003, terceros 9101-9104 (PG + Neo4j)
+.\scripts\seed-analitica.ps1      # 24 envíos TEST-HIST-*, cliente 9004, terceros 9105-9107 (PG + Neo4j + MongoDB)
+.\scripts\seed-mensajes.ps1       # 13 mensajes TEST-MSG-* con 9001, 9002, 9103 y 9104 (MongoDB)
+.\scripts\seed-usuarios-sesiones.ps1  # usuarios 9201-9204 y sesiones 9001-9005 (PostgreSQL)
+```
+
+Todos son idempotentes y recalculan los saldos de cuentas como débitos menos
+créditos. Patrones deliberados del seed histórico: el cliente 9002 siempre se
+atrasa hacia Portugal; Rosario -> Santos concentra atrasos e incidentes; Chile
+y Miami son puntuales; el operador 9104 (tramos marítimos) acumula demoras; un
+pico leve de 7,5 °C en `TEST-HIST-015` no supera la regla pero es anomalía.
+
+Los `.ps1` copian los archivos con `docker cp` y usan `psql -f` /
+`cypher-shell -f` / `mongosh --file`: canalizar `Get-Content` hacia
+`docker exec` en PowerShell 5.1 corrompía acentos y eñes.
+
+## Pruebas
+
+```powershell
+.\mvnw.cmd test                                  # unitarias (sin Docker)
+.\mvnw.cmd -DrunIntegrationTests=true test       # con las tres bases y los seeds cargados
+```
+
+Última validación (2026-11-05): 82 pruebas, 0 fallos, 0 errores, 0 omitidas
+con `-DrunIntegrationTests=true`. Las pruebas de integración de analítica,
+red, predicción, mensajería y sesiones se omiten solas si falta su seed, y borran lo que
+crean. Al contar resultados en `target/surefire-reports`, ignorar informes
+viejos de clases eliminadas.
+
+## Pendientes y fallas de diseño abiertas
+
+1. (Resuelto 2026-11-05) ABM de sesiones activas. Antes no había usuarios ni
+   sesiones en la base: el requisito de "tener datos" no se cumplía tampoco
+   para el ABM de usuarios; ahora los carga `seed-usuarios-sesiones.ps1`.
+2. Historial de estados de envíos.
+3. Validar disponibilidad de contenedores para no asignarlos a dos envíos activos.
+4. G13: el alta de clientes guarda `tipo_persona = 'NATURAL'`, que no está en
+   `TipoPersona` (`FISICA`, `JURIDICA`).
+5. G14: el simulador resuelve envíos con hora UTC y la terminal crea
+   asignaciones con hora local.
+6. G17: el costo de cada tramo se debita completo al proveedor y al operador
+   (la deuda con terceros es el doble del costo de los tramos). Requiere
+   decisión.
+7. G18: `TEST-CONT-001` y `TEST-CONT-003` no tienen sensor GPS.
+8. G19: las reglas de prueba rigen desde que se cargan, por lo que
+   `Procesar alertas` no evalúa lecturas históricas (las alertas históricas
+   vienen del seed).
+9. G6: índice `{pais, estado}` en `Incidentes` sin campo `pais`.
+10. Restos en la base local: nodos `Tramo` huérfanos y el tercero 4 de pruebas
+    viejas; la solicitud `SOL-7C3DE733` con la factura 168 (200,00 debitados al
+    cliente 9002) y su documento en `Reportes`, creados por los reportes
+    facturables retirados. El usuario todavía no decidió si se eliminan.
+11. Requisitos sin cubrir tras el retiro: "Solicitud de reportes" (sección 2) y
+    "Reportes operativos y analíticos parametrizados (facturables)"
+    (sección 4).
+
+## Estado del repositorio
+
+- Commits: `c4dd889` (analítica), `167d5a6` (mensajería).
+- Sin commitear: el retiro de los reportes facturables (archivos eliminados,
+  `MenuPrincipal.java`, `JdbcFinanzasRepository.java` y documentación) y el ABM
+  de sesiones (código, pruebas, `init-postgres.sql`, seed y documentación).
+
+## Al retomar
+
+1. Iniciar Docker Desktop y verificar los tres contenedores (`docker ps`).
+2. Ejecutar `.\mvnw.cmd -DrunIntegrationTests=true test`.
+3. Mantener PostgreSQL como fuente de verdad y Neo4j como proyección.
+4. No mezclar la administración de contenedores y sensores con el ABM de envíos.
+5. Antes de cambiar lógica de negocio, revisar la documentación funcional y
+   confirmar si el cambio afecta el alcance.

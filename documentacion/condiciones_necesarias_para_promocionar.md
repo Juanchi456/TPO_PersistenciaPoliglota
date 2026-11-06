@@ -7,7 +7,7 @@
 * ABM Usuarios y Roles
   * Roles disponibles: `EMPLEADO` y `ADMINISTRADOR`
   * Todo usuario debe tener uno de esos roles asignado
-* ABM Sesiones activas  
+* ABM Sesiones activas (implementado: `[3] > [7]`, `SesionService`; datos en `seed-usuarios-sesiones.ps1`)
 * ABM Proveedores
 * ABM Operadores Logísticos preguntar
 * ABM Envíos -> contenedores -> sensores
@@ -22,7 +22,7 @@
 ## 2. Cuentas Corrientes, Facturación y Finanzas
 * **Cuenta Corriente - Facturación y Cobros (clientes):**
   la cuenta cte del cliente cambia cuando un cliente me contrata un servicio
-  * Solicitud de reportes (implementada: reportes parametrizados facturables)
+  * Solicitud de reportes (retirada del alcance el 2026-11-06)
   gasto por mes, etc.
   * Facturación automática
   cuando yo genero un envío (la operación principal de negocio) pasara lo siguiente:
@@ -61,11 +61,7 @@ de PostgreSQL:
 * consulta y gestión de cuentas corrientes y movimientos;
 * cierre mensual idempotente por proveedor y período, con el total adeudado a
   todos los proveedores;
-* solicitud de reportes facturables: el cliente solicita un reporte
-  parametrizado (operativo de envíos por país, gasto mensual o predictivo de
-  atrasos); se registra en `solicitud_reporte`, el contenido se guarda en
-  MongoDB (`Reportes`) y se emite la factura con su débito en la cuenta
-  corriente del cliente.
+* solicitud de reportes facturables: retirada del alcance (2026-11-06).
 
 La proyección en Neo4j se realiza después de confirmar esa transacción. Si
 falla la facturación o una cuenta corriente, el envío tampoco se confirma.
@@ -176,7 +172,7 @@ Implementado en el menú `[6] Analitica, reportes y predicciones` (detalle en
 | Red de relaciones entre clientes, operadores y envíos | [4] | Neo4j |
 | Análisis histórico de desempeño | [5] | PostgreSQL + MongoDB |
 | Detección de anomalías de temperatura | [3] | MongoDB + PostgreSQL |
-| Reportes operativos y analíticos parametrizados (facturables) | [14] y [15] | PostgreSQL + MongoDB |
+| Reportes operativos y analíticos parametrizados (facturables) | Retirado del alcance | - |
 | Reportes de análisis predictivos (atrasos y riesgos) | [7] | MongoDB + PostgreSQL |
 | Reporte de envíos (país - estado - cliente - demorados - incidentes abiertos) | [8] | PostgreSQL + MongoDB |
 | Tiempos máximos y mínimos de envío por cliente | [9] | PostgreSQL |

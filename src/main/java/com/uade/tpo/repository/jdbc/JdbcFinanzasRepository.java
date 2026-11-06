@@ -233,51 +233,6 @@ public class JdbcFinanzasRepository {
         }
     }
 
-    /**
-     * Factura al cliente un reporte solicitado: factura EMITIDA sin envío, su
-     * detalle y el débito en la cuenta corriente del cliente. Usa la conexión del
-     * llamador para compartir la transacción con la actualización de la solicitud.
-     */
-    public com.uade.tpo.model.dto.analitica.FacturaEmitida facturarReporte(Connection c, int idCliente, String concepto,
-                                                                         BigDecimal importe, LocalDate fecha)
-            throws SQLException {
-        if (importe == null || importe.signum() <= 0) {
-            throw new IllegalArgumentException("El importe del reporte debe ser mayor que cero");
-        }
-        int cuentaCliente = obtenerCuenta(c, idCliente, "CLIENTE");
-        int factura;
-        try (PreparedStatement statement = c.prepareStatement("""
-                INSERT INTO factura (id_cliente, id_tercero, tipo_factura, periodo, id_envio,
-                    fecha_emision, importe_total, estado)
-                VALUES (?, ?, 'EMITIDA', ?, NULL, ?, ?, 'Pendiente')
-                RETURNING id_factura
-                """)) {
-            statement.setInt(1, idCliente);
-            statement.setInt(2, idCliente);
-            statement.setString(3, fecha.toString().substring(0, 7));
-            statement.setObject(4, fecha);
-            statement.setBigDecimal(5, importe);
-            try (ResultSet row = statement.executeQuery()) {
-                row.next();
-                factura = row.getInt(1);
-            }
-        }
-        try (PreparedStatement statement = c.prepareStatement("""
-                INSERT INTO factura_detalle
-                    (id_factura, fecha_emision_factura, id_envio, concepto, cantidad, precio_unitario, subtotal)
-                VALUES (?, ?, NULL, ?, 1, ?, ?)
-                """)) {
-            statement.setInt(1, factura);
-            statement.setObject(2, fecha);
-            statement.setString(3, concepto);
-            statement.setBigDecimal(4, importe);
-            statement.setBigDecimal(5, importe);
-            statement.executeUpdate();
-        }
-        insertarMovimiento(c, cuentaCliente, LocalDateTime.now(), "DEBITO", concepto, importe, factura, null);
-        return new com.uade.tpo.model.dto.analitica.FacturaEmitida(factura, fecha, importe);
-    }
-
     private int obtenerCuenta(Connection c, int tercero, String tipo) throws SQLException {
         try (PreparedStatement query = c.prepareStatement("""
                 SELECT id_cuenta FROM cuenta_corriente

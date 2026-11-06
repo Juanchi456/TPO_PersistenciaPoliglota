@@ -41,18 +41,14 @@ import com.uade.tpo.service.AnaliticaService;
 import com.uade.tpo.service.ReportesService;
 import com.uade.tpo.service.RedRelacionesService;
 import com.uade.tpo.service.PrediccionService;
-import com.uade.tpo.service.SolicitudReporteService;
 import com.uade.tpo.service.MensajeriaService;
+import com.uade.tpo.service.SesionService;
+import com.uade.tpo.model.dto.sesion.SesionDetalle;
 import com.uade.tpo.model.dto.mensajeria.Direccion;
 import com.uade.tpo.model.dto.mensajeria.MensajeChat;
 import com.uade.tpo.model.dto.mensajeria.Parte;
 import com.uade.tpo.model.dto.mensajeria.ResumenConversacion;
 import com.uade.tpo.model.dto.mensajeria.TipoParte;
-import com.uade.tpo.model.dto.analitica.ContenidoReporte;
-import com.uade.tpo.model.dto.analitica.ParametrosReporte;
-import com.uade.tpo.model.dto.analitica.ReporteGenerado;
-import com.uade.tpo.model.dto.analitica.SolicitudReporteResumen;
-import com.uade.tpo.model.dto.analitica.TipoReporteFacturable;
 import com.uade.tpo.model.dto.analitica.HistorialAtraso;
 import com.uade.tpo.model.dto.analitica.NivelRiesgo;
 import com.uade.tpo.model.dto.analitica.PrediccionAtraso;
@@ -94,6 +90,7 @@ public class MenuPrincipal {
         verificarConexiones();
         try (Scanner scanner = new Scanner(System.in)) {
             AbmMaestrosService abm = AbmMaestrosService.fromDatabase();
+            SesionService sesiones = SesionService.fromDatabase();
             AbmEnviosService envios = AbmEnviosService.fromDatabase();
             GenerarEnvioService generarEnvios = GenerarEnvioService.fromDatabase();
             AbmContenedoresService contenedores = AbmContenedoresService.fromDatabase();
@@ -106,7 +103,6 @@ public class MenuPrincipal {
             ReportesService reportes = new ReportesService();
             RedRelacionesService red = new RedRelacionesService();
             PrediccionService prediccion = new PrediccionService();
-            SolicitudReporteService solicitudesReporte = new SolicitudReporteService();
             MensajeriaService mensajeria = new MensajeriaService();
             boolean salir = false;
             while (!salir) {
@@ -116,11 +112,11 @@ public class MenuPrincipal {
                     switch (option) {
                         case "1" -> verificarConexiones();
                         case "2" -> mostrarConfiguracion();
-                        case "3" -> menuAbm(scanner, abm, envios, generarEnvios, contenedores);
-                        case "4" -> menuFinanzas(scanner, finanzas, solicitudesReporte);
+                        case "3" -> menuAbm(scanner, abm, sesiones, envios, generarEnvios, contenedores);
+                        case "4" -> menuFinanzas(scanner, finanzas);
                         case "5" -> menuMonitoreo(scanner, simuladorIoT, reglas, monitoreo);
                         case "7" -> menuMensajeria(scanner, mensajeria);
-                        case "6" -> menuAnalitica(scanner, analitica, reportes, red, prediccion, solicitudesReporte);
+                        case "6" -> menuAnalitica(scanner, analitica, reportes, red, prediccion);
                         case "0" -> salir = true;
                         default -> ConsoleUtils.printError("Opcion no valida.");
                     }
@@ -135,8 +131,7 @@ public class MenuPrincipal {
     }
 
     private void menuAnalitica(Scanner scanner, AnaliticaService analitica, ReportesService reportes,
-                               RedRelacionesService red, PrediccionService prediccion,
-                               SolicitudReporteService solicitudesReporte) {
+                               RedRelacionesService red, PrediccionService prediccion) {
         boolean volver = false;
         while (!volver) {
             ConsoleUtils.printHeader("ANALITICA, REPORTES Y PREDICCIONES");
@@ -155,9 +150,6 @@ public class MenuPrincipal {
                     + " [11] Promedio de incidentes por pais / estado / cliente    (PostgreSQL + MongoDB)\n"
                     + " [12] Costos por tipo de transporte                         (PostgreSQL)\n"
                     + " [13] Gasto mensual por cliente                             (PostgreSQL)\n"
-                    + " REPORTES FACTURABLES\n"
-                    + " [14] Solicitar reporte facturable a un cliente             (PostgreSQL + MongoDB)\n"
-                    + " [15] Solicitudes y reportes generados                      (PostgreSQL + MongoDB)\n"
                     + " [0]  Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
@@ -174,8 +166,6 @@ public class MenuPrincipal {
                     case "11" -> reportePromedioIncidentes(scanner, reportes);
                     case "12" -> reporteCostosTransporte(scanner, reportes);
                     case "13" -> reporteGastoMensual(scanner, reportes);
-                    case "14" -> solicitarReporteFacturable(scanner, solicitudesReporte);
-                    case "15" -> menuSolicitudesReportes(scanner, solicitudesReporte);
                     case "0" -> volver = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
@@ -336,80 +326,6 @@ public class MenuPrincipal {
                 }
             }
         });
-    }
-
-    private void solicitarReporteFacturable(Scanner scanner, SolicitudReporteService servicio) {
-        ConsoleUtils.printSubHeader("SOLICITUD DE REPORTE FACTURABLE");
-        List<String> tipos = values(TipoReporteFacturable.values());
-        for (TipoReporteFacturable t : TipoReporteFacturable.values()) {
-            System.out.println("  " + t.name() + ": " + t.descripcion() + " | tarifa " + t.tarifa().toPlainString());
-        }
-        TipoReporteFacturable tipo = TipoReporteFacturable.valueOf(chooseValue(scanner, "Tipo de reporte", tipos, null));
-        int idCliente = readInt(scanner, "ID cliente (se reporta y se factura a este cliente): ");
-        PeriodoConsulta periodo = tipo == TipoReporteFacturable.PREDICTIVO_ATRASOS ? PeriodoConsulta.completo()
-                : readPeriodo(scanner, tipo == TipoReporteFacturable.GASTO_MENSUAL
-                ? "fecha de emisión de la factura" : "fecha de creación del envío");
-        String pais = tipo == TipoReporteFacturable.GASTO_MENSUAL ? null
-                : read(scanner, "País de destino (vacío = todos): ", null);
-        Integer idUsuario = readNullableInt(scanner, "ID usuario solicitante (vacío = ninguno): ", null);
-        if (!readSiNo(scanner, "Se facturarán " + tipo.tarifa().toPlainString() + " al cliente " + idCliente
-                + ". ¿Confirmar? [s/N]: ")) {
-            ConsoleUtils.printInfo("Solicitud cancelada. No se registró ni se facturó nada.");
-            return;
-        }
-        SolicitudReporteService.Resultado resultado = servicio.solicitar(idUsuario, tipo,
-                new ParametrosReporte(idCliente, periodo, pais));
-        imprimirReporte(resultado.reporte());
-        ConsoleUtils.printSuccess("Solicitud " + resultado.idSolicitud() + " GENERADA. Reporte "
-                + resultado.reporte().idReporte() + " guardado en MongoDB. Factura " + resultado.factura().idFactura()
-                + " del " + resultado.factura().fechaEmision() + " por " + resultado.factura().importe().toPlainString()
-                + " debitada en la cuenta corriente del cliente.");
-    }
-
-    private void menuSolicitudesReportes(Scanner scanner, SolicitudReporteService servicio) {
-        boolean volver = false;
-        while (!volver) {
-            ConsoleUtils.printSubHeader("SOLICITUDES Y REPORTES GENERADOS");
-            System.out.println(" [1] Listar solicitudes\n [2] Ver un reporte generado\n [0] Volver");
-            try {
-                switch (read(scanner, "Seleccione una opcion: ")) {
-                    case "1" -> {
-                        Integer idCliente = readNullableInt(scanner, "ID cliente (vacío = todos): ", null);
-                        List<SolicitudReporteResumen> lista = servicio.listar(idCliente);
-                        ConsoleUtils.printTable(List.of("Solicitud", "Fecha", "Cliente", "Tipo", "Estado", "Costo",
-                                        "Factura", "Reporte (MongoDB)"),
-                                lista.stream().map(r -> fila(r.solicitud().idSolicitud(),
-                                        r.solicitud().fechaSolicitud().toString().replace('T', ' '),
-                                        r.solicitud().idCliente() + " - " + r.razonSocial(),
-                                        r.solicitud().tipoReporte(), r.solicitud().estado(),
-                                        texto(r.solicitud().costo()),
-                                        r.solicitud().idFactura() == null ? null : r.solicitud().idFactura()
-                                                + " (" + r.solicitud().fechaEmisionFactura() + ")",
-                                        r.solicitud().idReporte())).toList());
-                    }
-                    case "2" -> {
-                        String id = read(scanner, "ID de reporte o de solicitud: ");
-                        servicio.verReporte(id).ifPresentOrElse(this::imprimirReporte,
-                                () -> ConsoleUtils.printInfo("No hay un reporte guardado con ese ID."));
-                    }
-                    case "0" -> volver = true;
-                    default -> ConsoleUtils.printError("Opcion no valida.");
-                }
-            } catch (RuntimeException e) {
-                ConsoleUtils.printError(messageOf(e));
-            }
-        }
-    }
-
-    private void imprimirReporte(ReporteGenerado reporte) {
-        ContenidoReporte c = reporte.contenido();
-        ConsoleUtils.printSubHeader(c.titulo().toUpperCase() + " | " + reporte.idReporte());
-        System.out.println("  Cliente: " + reporte.idCliente() + " | Solicitud: " + reporte.idSolicitud()
-                + " | Generado (UTC): " + reporte.fechaGeneracion().toString().replace('T', ' ')
-                + " | Costo: " + reporte.costo().toPlainString());
-        System.out.println("  Parámetros: " + reporte.parametros());
-        ConsoleUtils.printTable(c.columnas(), c.filas());
-        c.resumen().forEach((clave, valor) -> System.out.println("  " + clave + ": " + valor));
     }
 
     private void calcularPredicciones(PrediccionService prediccion) {
@@ -670,15 +586,13 @@ public class MenuPrincipal {
         return texto == null || texto.length() <= maximo ? texto : texto.substring(0, maximo - 3) + "...";
     }
 
-    private void menuFinanzas(Scanner scanner, FinanzasService finanzas,
-                              SolicitudReporteService solicitudesReporte) {
+    private void menuFinanzas(Scanner scanner, FinanzasService finanzas) {
         boolean back = false;
         while (!back) {
             ConsoleUtils.printHeader("CUENTAS CORRIENTES Y FINANZAS");
             System.out.println(" [1] Listar cuentas corrientes\n [2] Ver mi cuenta corriente\n" +
                     " [3] Ver movimientos de una cuenta\n [4] Registrar pago a proveedor/operador\n" +
-                    " [5] Cierre mensual de proveedores\n [6] Solicitud de reportes facturables\n"
-                    + " [7] Solicitudes y reportes generados\n [0] Volver");
+                    " [5] Cierre mensual de proveedores\n [0] Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
                     case "1" -> finanzas.listarCuentasCorrientes().forEach(this::printCuenta);
@@ -707,8 +621,6 @@ public class MenuPrincipal {
                         LocalDate hasta = readDate(scanner, "Hasta (AAAA-MM-DD): ", null);
                         mostrarCierreMensualProveedores(finanzas, desde, hasta);
                     }
-                    case "6" -> solicitarReporteFacturable(scanner, solicitudesReporte);
-                    case "7" -> menuSolicitudesReportes(scanner, solicitudesReporte);
                     case "0" -> back = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
@@ -941,13 +853,13 @@ public class MenuPrincipal {
                 cuenta.getSaldo(), cuenta.getMoneda());
     }
 
-    private void menuAbm(Scanner scanner, AbmMaestrosService abm, AbmEnviosService envios,
+    private void menuAbm(Scanner scanner, AbmMaestrosService abm, SesionService sesiones, AbmEnviosService envios,
                          GenerarEnvioService generarEnvios,
                          AbmContenedoresService contenedores) {
         boolean back = false;
         while (!back) {
             ConsoleUtils.printHeader("ABM DE MAESTROS");
-            System.out.println(" [1] Clientes\n [2] Proveedores\n [3] Operadores logisticos\n [4] Usuarios\n [5] Contenedores (sensores)\n [6] Envios (asignacion y tramos)\n [0] Volver");
+            System.out.println(" [1] Clientes\n [2] Proveedores\n [3] Operadores logisticos\n [4] Usuarios\n [5] Contenedores (sensores)\n [6] Envios (asignacion y tramos)\n [7] Sesiones activas\n [0] Volver");
             try {
                 switch (read(scanner, "Seleccione una opcion: ")) {
                     case "1" -> menuClientes(scanner, abm);
@@ -956,6 +868,7 @@ public class MenuPrincipal {
                     case "4" -> menuUsuarios(scanner, abm);
                     case "5" -> menuContenedores(scanner, contenedores);
                     case "6" -> menuEnvios(scanner, envios, generarEnvios);
+                    case "7" -> menuSesiones(scanner, sesiones);
                     case "0" -> back = true;
                     default -> ConsoleUtils.printError("Opcion no valida.");
                 }
@@ -1253,6 +1166,60 @@ public class MenuPrincipal {
         });
     }
 
+    private void menuSesiones(Scanner scanner, SesionService service) {
+        while (true) {
+            ConsoleUtils.printSubHeader("SESIONES ACTIVAS");
+            System.out.println(" [1] Iniciar sesion (alta)\n [2] Listar sesiones activas\n [3] Historial de sesiones de un usuario\n"
+                    + " [4] Cerrar sesion (baja)\n [5] Cerrar todas las sesiones de un usuario\n"
+                    + " [6] Expirar sesiones abiertas hace mas de N horas\n [0] Volver");
+            String opcion = read(scanner, "Seleccione una opcion: ");
+            if ("0".equals(opcion)) return;
+            try {
+                switch (opcion) {
+                    case "1" -> {
+                        String email = read(scanner, "Email: ");
+                        String contrasena = read(scanner, "Contrasena: ");
+                        SesionDetalle s = service.iniciarSesion(email, contrasena);
+                        ConsoleUtils.printSuccess("Sesion " + s.idSesion() + " iniciada para " + s.nombreCompleto()
+                                + " (" + s.rol() + ") el " + FORMATO_FECHA_HORA.format(s.fechaInicio()) + ".");
+                    }
+                    case "2" -> imprimirSesiones(service.sesionesActivas());
+                    case "3" -> imprimirSesiones(service.historialDeUsuario(readInt(scanner, "ID usuario: ")));
+                    case "4" -> {
+                        SesionDetalle s = service.cerrarSesion(readInt(scanner, "ID sesion: "));
+                        ConsoleUtils.printSuccess("Sesion " + s.idSesion() + " cerrada tras " + duracion(s.minutos()) + ".");
+                    }
+                    case "5" -> ConsoleUtils.printSuccess("Sesiones cerradas: "
+                            + service.cerrarSesionesDeUsuario(readInt(scanner, "ID usuario: ")) + ".");
+                    case "6" -> ConsoleUtils.printSuccess("Sesiones expiradas: " + service.expirarSesiones(
+                            readInt(scanner, "Horas: ", String.valueOf(SesionService.HORAS_EXPIRACION_POR_DEFECTO))) + ".");
+                    default -> ConsoleUtils.printError("Opcion no valida.");
+                }
+            } catch (RuntimeException e) {
+                ConsoleUtils.printError(messageOf(e));
+            }
+        }
+    }
+
+    private static final java.time.format.DateTimeFormatter FORMATO_FECHA_HORA =
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private void imprimirSesiones(List<SesionDetalle> sesiones) {
+        if (sesiones.isEmpty()) {
+            ConsoleUtils.printInfo("No hay sesiones.");
+            return;
+        }
+        ConsoleUtils.printTable(List.of("Sesion", "Usuario", "Email", "Nombre", "Rol", "Inicio", "Fin", "Estado", "Duracion"),
+                sesiones.stream().map(s -> List.of(String.valueOf(s.idSesion()), String.valueOf(s.idUsuario()),
+                        s.email(), s.nombreCompleto(), s.rol(), FORMATO_FECHA_HORA.format(s.fechaInicio()),
+                        s.fechaFin() == null ? "-" : FORMATO_FECHA_HORA.format(s.fechaFin()),
+                        s.estado().name(), duracion(s.minutos()))).toList());
+    }
+
+    private static String duracion(long minutos) {
+        return minutos / 60 + "h " + String.format("%02d", minutos % 60) + "m";
+    }
+
     /**
      * Repite un menú de alta, listado, modificación y baja hasta elegir [0].
      * Los errores de una acción se informan sin salir del menú.
@@ -1385,7 +1352,7 @@ public class MenuPrincipal {
         System.out.println(" MENU PRINCIPAL");
         System.out.println(" [1] Verificar conectividad");
         System.out.println(" [2] Ver configuracion");
-        System.out.println(" [3] ABM de clientes, proveedores, operadores y usuarios");
+        System.out.println(" [3] ABM de clientes, proveedores, operadores, usuarios y sesiones");
         System.out.println(" [4] Cuentas corrientes, facturacion y finanzas");
         System.out.println(" [5] Monitoreo e IoT");
         System.out.println(" [6] Analitica, reportes y predicciones");
